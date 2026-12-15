@@ -1,0 +1,13 @@
+scenario,algorithm,generated_packets,dropped_packets,packet_loss_percent
+Low load,FIFO,1019,0,0.0
+Low load,Round Robin,1019,0,0.0
+Low load,Strict Priority,1019,0,0.0
+Low load,Weighted Priority,1019,0,0.0
+Moderate load,FIFO,3953,0,0.0
+Moderate load,Round Robin,3953,0,0.0
+Moderate load,Strict Priority,3953,0,0.0
+Moderate load,Weighted Priority,3953,0,0.0
+High load,FIFO,11854,2650,22.355323097688544
+High load,Round Robin,11854,2687,22.667454023958157
+High load,Strict Priority,11854,2780,23.451999325122323
+High load,Weighted Priority,11854,2933,24.742702885102076

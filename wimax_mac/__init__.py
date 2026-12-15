@@ -1,0 +1,1 @@
+"""WiMAX-style MAC scheduling simulation package."""

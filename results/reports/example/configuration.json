@@ -1,0 +1,43 @@
+{
+  "duration_s": 3.0,
+  "seed": 2026,
+  "link_rate_bps": 10000000.0,
+  "frame_duration_s": 0.005,
+  "queue_limit_packets_per_ss": 210,
+  "traffic_defaults": {
+    "voice_pps": 35.0,
+    "video_pps": 80.0,
+    "data_pps": 18.0,
+    "voice_size_bytes": 160,
+    "video_size_bytes": 1200,
+    "data_size_bytes": 1500,
+    "priorities": {
+      "voice": 3,
+      "video": 2,
+      "data": 1
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Low load",
+      "subscribers": 5,
+      "traffic_multiplier": 0.5
+    },
+    {
+      "name": "Moderate load",
+      "subscribers": 10,
+      "traffic_multiplier": 1.0
+    },
+    {
+      "name": "High load",
+      "subscribers": 20,
+      "traffic_multiplier": 1.5
+    }
+  ],
+  "algorithms": [
+    "FIFO",
+    "Round Robin",
+    "Strict Priority",
+    "Weighted Priority"
+  ]
+}
