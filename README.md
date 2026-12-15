@@ -2,7 +2,7 @@
 
 ## What this project is
 
-This is a Python, terminal-based simulation of one WiMAX-inspired base station serving multiple subscriber stations. Each subscriber generates voice, video, and data packets. The base station admits packets to finite queues and selects eligible packets for transmission during fixed MAC frames.
+This is a Python simulation of one WiMAX-inspired base station serving multiple subscriber stations. Run it from the terminal for preset or manually configured experiments, or open the local Streamlit dashboard to configure traffic levels and inspect packet flow visually. Each subscriber generates voice, video, and data packets. The base station admits packets to finite queues and selects eligible packets for transmission during fixed MAC frames.
 
 The project compares FIFO, Round Robin, Strict Priority, and Weighted Priority using the same generated packet trace for each comparison. It measures delivered throughput, packet delay, queue overflow loss, remaining backlog, and subscriber fairness. It is an educational **MAC-level model**, not a complete WiMAX implementation; it does not simulate the PHY/OFDMA radio waveform or claim IEEE 802.16 compliance.
 
@@ -10,7 +10,7 @@ The current project work is scoped through Week 4: a configured simulation model
 
 ## Windows setup
 
-Open PowerShell in the project folder.
+Open PowerShell in the project folder. The dashboard runs locally on your computer and is opened in your browser.
 
 ### Create the virtual environment
 
@@ -28,7 +28,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The requirements are NumPy, pandas, and Matplotlib. Streamlit is not used.
+The requirements include NumPy, pandas, Matplotlib, Streamlit, and Plotly.
 
 If PowerShell activation is unavailable, call the environment's Python directly:
 
@@ -37,6 +37,23 @@ If PowerShell activation is unavailable, call the environment's Python directly:
 ```
 
 ## Run the simulation
+
+### Local visual dashboard
+
+```powershell
+python -m streamlit run .\app.py
+```
+
+Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. In the dashboard:
+
+- Edit, add, or disable traffic levels by setting their intensity multipliers. The defaults are 0.50, 1.00, and 1.50.
+- Set subscribers, link capacity, duration, MAC frame size, per-subscriber queue limit, random seed, and voice/video/data packet rates and sizes.
+- Choose one or more of the four schedulers. Each scheduler for the same traffic level receives the identical generated packet-arrival trace.
+- Run the selected levels to view throughput, delay, loss, fairness, class service, and subscriber service comparisons.
+- Inspect queue occupancy and the network layout, then select a packet to see its arrival, queue admission or drop, scheduler transmission, and completion (or end-of-run backlog).
+- Download the comparison and complete packet-flow CSV files from the page.
+
+The simulation results stay in the dashboard session; the dashboard does not upload them to a service. The app is an interface to the same MAC simulation engine used by the terminal commands below.
 
 ### Preset three-scenario comparison
 
@@ -152,6 +169,7 @@ This runs subscriber scaling, traffic-intensity, and scheduler-comparison famili
 | File | Role |
 |---|---|
 | `main.py` | Preset comparisons, manual prompts, packet-flow display, reports, and graphs |
+| `app.py` | Local Streamlit dashboard for manually configured traffic levels and packet-flow analysis |
 | `config.py` | Simulation settings and default traffic profile |
 | `run_experiments.py` | Subscriber scaling, intensity, and algorithm experiments |
 | `wimax_mac/traffic_generator.py` | Reproducible voice/video/data packet arrivals |
