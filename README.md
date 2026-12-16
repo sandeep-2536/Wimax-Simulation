@@ -44,14 +44,9 @@ If PowerShell activation is unavailable, call the environment's Python directly:
 python -m streamlit run .\app.py
 ```
 
-Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. In the dashboard:
+Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. Edit or add traffic levels and intensity multipliers, then select **Run comparison**. The dashboard always compares all four schedulers using the same packet arrivals for each level. The compact charts show throughput, delay, loss, and fairness side by side; the table includes packet counts, bytes sent, offered load, delay, loss, and backlog. Expand **Advanced settings** only when you need to change users, run duration, link capacity, queue size, or random seed.
 
-- Edit, add, or disable traffic levels by setting their intensity multipliers. The defaults are 0.50, 1.00, and 1.50.
-- Set subscribers, link capacity, duration, MAC frame size, per-subscriber queue limit, random seed, and voice/video/data packet rates and sizes.
-- Choose one or more of the four schedulers. Each scheduler for the same traffic level receives the identical generated packet-arrival trace.
-- Run the selected levels to view throughput, delay, loss, fairness, class service, and subscriber service comparisons.
-- Inspect queue occupancy and the network layout, then select a packet to see its arrival, queue admission or drop, scheduler transmission, and completion (or end-of-run backlog).
-- Download the comparison and complete packet-flow CSV files from the page.
+In **Packet flow replay**, choose a traffic level and packet from its generated trace. The animation compares that same packet across all schedulers: it travels to the base station if sent, stops at a drop, or remains queued. A table shows each scheduler's outcome and decision. Download the selected traffic level's packet outcomes for all four schedulers as CSV.
 
 The simulation results stay in the dashboard session; the dashboard does not upload them to a service. The app is an interface to the same MAC simulation engine used by the terminal commands below.
 
