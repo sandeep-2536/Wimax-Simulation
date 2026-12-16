@@ -1,7 +1,6 @@
 """Local dashboard for comparing WiMAX-inspired MAC schedulers and packet flow."""
 from __future__ import annotations
 
-import html
 import json
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +9,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-import streamlit.components.v1 as components
 
 from config import SimulationConfig
 from wimax_mac.schedulers import (
@@ -87,7 +85,7 @@ def packet_flow_frame(bs) -> pd.DataFrame:
 
 
 def simulate_levels(levels, settings):
-    rows, bundles = [], {}
+    rows, class_rows, bundles = [], [], {}
     total_runs = len(levels) * len(ALGORITHMS)
     progress = st.progress(0, text="Running the selected traffic levels...")
     completed = 0
@@ -109,18 +107,21 @@ def simulate_levels(levels, settings):
             summary = {key: value for key, value in result.items() if not isinstance(value, (dict, list))}
             summary.update(scenario=scenario, traffic_intensity=intensity)
             rows.append(summary)
+            for traffic in result["per_traffic_class"]:
+                class_rows.append({**traffic, "scenario": scenario, "algorithm": name})
             bundles[(scenario, name)] = packet_flow_frame(station)
             completed += 1
             progress.progress(completed / total_runs, text=f"{scenario}: {name} ({completed}/{total_runs})")
     progress.empty()
-    return pd.DataFrame(rows), bundles
+    return pd.DataFrame(rows), pd.DataFrame(class_rows), bundles
 
 
-def save_run_artifacts(summary, flows, settings):
+def save_run_artifacts(summary, class_summary, flows, settings):
     """Save the web run's measurements, packet event records, and interactive graph."""
     run_dir = Path("results/streamlit") / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     run_dir.mkdir(parents=True, exist_ok=False)
     summary.to_csv(run_dir / "comparison.csv", index=False)
+    class_summary.to_csv(run_dir / "traffic_class_summary.csv", index=False)
     all_flows = []
     for (scenario, algorithm), frame in flows.items():
         all_flows.append(frame.assign(scenario=scenario, scheduler=algorithm))
@@ -136,7 +137,7 @@ def save_run_artifacts(summary, flows, settings):
         "traffic_levels": summary[["scenario", "traffic_intensity"]].drop_duplicates().to_dict("records"),
         "algorithms": list(ALGORITHMS),
         "traffic_profile": vars(SimulationConfig().traffic),
-        "outputs": ["comparison.csv", "comparison.html", "packet_flow_all.csv"],
+        "outputs": ["comparison.csv", "traffic_class_summary.csv", "comparison.html", "packet_flow_all.csv"],
     }
     (run_dir / "configuration.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return run_dir, combined
@@ -194,62 +195,70 @@ def make_metric_grid(summary: pd.DataFrame, capacity_mbps: float):
 
 
 def packet_animation(packet_id: int, flows: dict[str, pd.DataFrame]):
-    """Animate the same real packet outcome through each scheduler lane."""
-    traffic_colors = {"voice": "#e11d48", "video": "#2563eb", "data": "#059669"}
-    lanes = []
-    for algorithm, frame in flows.items():
-        match = frame[frame["packet_id"] == packet_id]
-        if match.empty:
-            continue
-        packet = match.iloc[0]
-        outcome = packet["outcome"]
-        transmitted = outcome == "Transmitted"
-        color = traffic_colors.get(packet["traffic_type"], "#64748b")
-        info = f"{packet['traffic_type'].title()} · {int(packet['size_bytes']):,} B"
-        if transmitted:
-            info += f" · sent at {packet['transmit_time_s']:.3f}s · delay {packet['delay_ms']:.1f} ms"
-            motion = "moving"
-            status_color = "#15803d"
-            status = "Transmitted"
-        elif outcome == "Overflow drop":
-            motion, status_color, status = "dropped", "#b91c1c", "Queue overflow drop"
-        else:
-            motion, status_color, status = "waiting", "#a16207", "Backlog at end"
-        lanes.append(
-            f"<div class='lane'><div class='algo' style='border-color:{ALGORITHM_COLORS[algorithm]}'>{html.escape(algorithm)}</div>"
-            f"<div class='track'><span class='station'>SS-{int(packet['subscriber_id']):02d}</span>"
-            f"<span class='route'></span><span class='packet {motion}' style='--packet-color:{color}'></span>"
-            f"<span class='base'>BASE STATION</span></div>"
-            f"<div class='result'><b style='color:{status_color}'>{status}</b><br>{html.escape(info)}</div></div>"
-        )
-    document = f"""
-    <html><head><style>
-    * {{ box-sizing: border-box; }}
-    body {{ margin:0; font:14px Arial,sans-serif; color:#0f172a; background:#fff; }}
-    .wrap {{ padding:8px 4px; }}
-    .lane {{ display:grid; grid-template-columns:150px minmax(300px,1fr) minmax(190px,300px); gap:14px;
-      align-items:center; padding:13px 14px; margin:9px 0; background:#f8fafc;
-      border:1px solid #e2e8f0; border-radius:12px; }}
-    .algo {{ font-weight:700; border-left:4px solid; padding:8px 10px; }}
-    .track {{ display:flex; align-items:center; min-width:0; position:relative; height:50px; }}
-    .station,.base {{ z-index:2; white-space:nowrap; font-size:11px; font-weight:700; }}
-    .station {{ border:1px solid #cbd5e1; border-radius:8px; background:white; padding:8px; }}
-    .base {{ border:1px solid #0f172a; color:white; background:#0f172a; border-radius:8px; padding:9px; }}
-    .route {{ height:2px; background:#94a3b8; flex:1; }}
-    .packet {{ position:absolute; z-index:3; left:55px; top:18px; width:14px; height:14px;
-      border-radius:50%; background:var(--packet-color); box-shadow:0 0 0 4px #fff,0 0 0 5px #cbd5e1; }}
-    .moving {{ animation:send 1.7s ease-in-out forwards; }}
-    .dropped {{ animation:drop 1.4s ease-in-out forwards; background:#dc2626; }}
-    .waiting {{ animation:wait 1.3s ease-in-out forwards; background:#f59e0b; }}
-    @keyframes send {{ from {{ left:55px; }} to {{ left:calc(100% - 65px); }} }}
-    @keyframes drop {{ from {{ left:55px; }} to {{ left:130px; opacity:.35; }} }}
-    @keyframes wait {{ from {{ left:55px; }} to {{ left:125px; }} }}
-    .result {{ font-size:12px; line-height:1.55; }}
-    @media(max-width:760px) {{ .lane {{ grid-template-columns:1fr; gap:5px; }} .track {{ min-width:300px; }} }}
-    </style></head><body><div class='wrap'>{''.join(lanes)}</div></body></html>
-    """
-    components.html(document, height=max(160, len(lanes) * 86), scrolling=False)
-
+    """Plotly animation of a recorded packet across scheduler lanes."""
+    algorithms = list(flows)
+    packets = [flows[name].loc[lambda frame: frame.packet_id == packet_id].iloc[0]
+               for name in algorithms]
+    ys = list(range(len(algorithms), 0, -1))
+    fig = go.Figure()
+    for y in ys:
+        fig.add_trace(go.Scatter(x=[0.14, 0.82], y=[y, y], mode="lines",
+            line={"color": "#cbd5e1", "width": 3}, hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Scatter(x=[0.14] * len(ys), y=ys, mode="markers+text",
+        text=[f"SS-{int(packet.subscriber_id):02d}" for packet in packets],
+        textposition="bottom center", marker={"size": 18, "color": "#e2e8f0",
+        "line": {"color": "#475569", "width": 1}}, name="Subscriber station", hoverinfo="text"))
+    fig.add_trace(go.Scatter(x=[0.82] * len(ys), y=ys, mode="markers+text",
+        text=["BASE STATION"] * len(ys), textposition="top center",
+        marker={"size": 19, "symbol": "diamond", "color": "#0f172a"},
+        name="Base station", hoverinfo="text"))
+    status = []
+    destinations = []
+    traffic = str(packets[0].traffic_type)
+    for packet in packets:
+        sent = packet.outcome == "Transmitted"
+        status.append(packet.outcome)
+        destinations.append(0.80 if sent else (0.34 if packet.outcome == "Overflow drop" else 0.24))
+    fig.add_trace(go.Scatter(x=[0.97] * len(ys), y=ys, mode="text", text=status,
+        textposition="middle right", textfont={"size": 11, "color": "#334155"},
+        hoverinfo="skip", showlegend=False))
+    for algorithm, packet, y in zip(algorithms, packets, ys):
+        sent = packet.outcome == "Transmitted"
+        fig.add_trace(go.Scatter(
+            x=[0.14], y=[y], mode="markers", name=algorithm,
+            marker={"size": 17, "color": TRAFFIC_COLORS.get(traffic, "#64748b"),
+                    "symbol": "circle" if sent else ("x" if packet.outcome == "Overflow drop" else "circle-open"),
+                    "line": {"width": 2, "color": ALGORITHM_COLORS[algorithm]}},
+            hovertemplate=(f"{algorithm}<br>packet #{packet_id}<br>{traffic.title()} {int(packet.size_bytes)} B"
+                f"<br>{packet.outcome}<br>arrival={packet.arrival_time_s:.4f}s"
+                f"<br>transmit={packet.transmit_time_s if sent else 'not sent'}<extra></extra>"),
+            showlegend=False,
+        ))
+    marker_trace_ids = list(range(len(fig.data) - len(ys), len(fig.data)))
+    frames = []
+    for step in range(13):
+        fraction = step / 12
+        positions = [0.14 + (destination - 0.14) * fraction for destination in destinations]
+        frames.append(go.Frame(name=str(step), traces=marker_trace_ids,
+            data=[go.Scatter(x=[x], y=[y]) for x, y in zip(positions, ys)]))
+    fig.frames = frames
+    fig.update_layout(
+        title=f"Packet #{packet_id:,}: {traffic.title()} / {int(packets[0].size_bytes):,} bytes",
+        height=430, template="plotly_white", showlegend=False,
+        margin={"l": 20, "r": 130, "t": 60, "b": 90},
+        xaxis={"range": [-0.1, 1.35], "visible": False},
+        yaxis={"range": [0.4, len(ys) + 0.6], "visible": False},
+        updatemenus=[{"type": "buttons", "direction": "left", "x": 0.02, "y": -0.20,
+            "buttons": [
+                {"label": "Play", "method": "animate", "args": [None, {"frame": {"duration": 100, "redraw": True}, "fromcurrent": True}]},
+                {"label": "Pause", "method": "animate", "args": [[None], {"mode": "immediate", "frame": {"duration": 0, "redraw": False}}]},
+            ]}],
+        sliders=[{"active": 0, "x": 0.30, "y": -0.20, "len": 0.67, "steps": [
+            {"label": str(step), "method": "animate", "args": [[str(step)], {"mode": "immediate", "frame": {"duration": 0, "redraw": True}, "transition": {"duration": 0}}]}
+            for step in range(13)
+        ]}],
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
 st.markdown(
     """<style>
@@ -309,10 +318,11 @@ if run_clicked:
             "capacity_mbps": float(capacity_mbps), "queue_limit": int(queue_limit), "seed": int(seed),
         }
         with st.spinner("Simulating packet traffic..."):
-            summary, flows = simulate_levels(selected.to_dict("records"), settings)
-            artifact_dir, combined_flow = save_run_artifacts(summary, flows, settings)
+            summary, class_summary, flows = simulate_levels(selected.to_dict("records"), settings)
+            artifact_dir, combined_flow = save_run_artifacts(summary, class_summary, flows, settings)
         st.session_state.simulation_run = {
-            "summary": summary, "flows": flows, "settings": settings,
+            "summary": summary, "class_summary": class_summary,
+            "flows": flows, "settings": settings,
             "artifact_dir": str(artifact_dir.resolve()), "combined_flow": combined_flow,
         }
 
@@ -321,7 +331,9 @@ if "simulation_run" not in st.session_state:
     st.stop()
 
 run = st.session_state.simulation_run
-summary, flows, settings = run["summary"], run["flows"], run["settings"]
+summary, class_summary, flows, settings = (
+    run["summary"], run["class_summary"], run["flows"], run["settings"]
+)
 st.success(f"Run outputs saved to: {run['artifact_dir']}")
 output_col, flow_col = st.columns(2)
 with output_col:
@@ -360,6 +372,28 @@ st.dataframe(
     },
 )
 st.download_button("Download comparison table (CSV)", table.to_csv(index=False), "scheduler_comparison.csv", "text/csv")
+
+st.header("Voice, video, and data")
+class_scenario = st.selectbox("Traffic level for class analysis",
+    summary["scenario"].drop_duplicates().tolist(), key="class_analysis_scenario")
+class_view = class_summary[class_summary.scenario == class_scenario]
+class_figure = px.bar(
+    class_view, x="traffic_type", y="throughput_mbps", color="algorithm", barmode="group",
+    color_discrete_map=ALGORITHM_COLORS,
+    labels={"traffic_type": "Traffic class", "throughput_mbps": "Delivered throughput (Mbps)", "algorithm": "Scheduler"},
+    title=f"Delivered voice, video, and data traffic - {class_scenario}",
+)
+st.plotly_chart(class_figure, use_container_width=True)
+class_table = class_view[[
+    "algorithm", "traffic_type", "generated_packets", "generated_bytes", "transmitted_packets",
+    "transmitted_bytes", "dropped_packets", "remaining_packets", "throughput_mbps", "average_delay_ms",
+]].rename(columns={
+    "algorithm": "Scheduler", "traffic_type": "Class", "generated_packets": "Generated packets",
+    "generated_bytes": "Generated bytes", "transmitted_packets": "Sent packets",
+    "transmitted_bytes": "Sent bytes", "dropped_packets": "Dropped", "remaining_packets": "Backlog",
+    "throughput_mbps": "Throughput Mbps", "average_delay_ms": "Mean delay ms",
+})
+st.dataframe(class_table, hide_index=True, use_container_width=True)
 
 st.header("Packet flow replay")
 scenario = st.selectbox("Traffic level", summary["scenario"].drop_duplicates().tolist(), key="replay_scenario")

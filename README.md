@@ -46,9 +46,9 @@ If PowerShell activation is unavailable, call the environment's Python directly:
 
 This command uses the project virtual environment, where Streamlit is installed. If you have activated `venv`, `python -m streamlit run .\app.py` works too. Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. Edit or add traffic levels and intensity multipliers, then select **Run comparison**. The dashboard always compares all four schedulers using the same packet arrivals for each level. The compact charts show throughput, delay, loss, and fairness side by side; the table includes packet counts, bytes sent, offered load, delay, loss, and backlog. Expand **Advanced settings** only when you need to change users, run duration, link capacity, queue size, or random seed. Each run saves the comparison CSV, a standalone interactive graph, configuration, and complete per-scheduler packet-flow CSVs under `results/streamlit/<run-id>/`.
 
-In **Packet flow replay**, choose a traffic level and packet from its generated trace. The animation compares that same packet across all schedulers: it travels to the base station if sent, stops at a drop, or remains queued. A table shows each scheduler's outcome and decision. Download the selected traffic level's packet outcomes for all four schedulers as CSV.
+The **Voice, video, and data** section charts delivered throughput by class and scheduler and lists generated/sent bytes, drops, and backlog. In **Packet flow replay**, choose a traffic level and packet from its generated trace. Use Plotly's **Play** control to animate that same packet across all schedulers: it travels to the base station if sent, stops at a drop, or remains queued. A table shows each scheduler's outcome and decision. Download the selected traffic level's packet outcomes for all four schedulers as CSV.
 
-The app uses the same MAC simulation engine as the terminal commands below. The graph is also downloadable as standalone HTML; packet-flow tables are downloadable as CSV.
+The app uses the same MAC simulation engine as the terminal commands below. Each web run saves an interactive comparison graph, scheduler and traffic-class CSV summaries, configuration, and full packet-flow CSVs locally. The graph and packet-flow tables can also be downloaded from the page.
 
 ### Preset three-scenario comparison
 
