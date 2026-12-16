@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import html
+import json
+from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
@@ -70,6 +73,8 @@ def packet_flow_frame(bs) -> pd.DataFrame:
                 "traffic_type": arrival["traffic_type"],
                 "size_bytes": arrival["size_bytes"],
                 "arrival_time_s": arrival["time_s"],
+                "subscriber_queue_after_arrival": arrival["subscriber_queue_after"],
+                "network_queue_after_arrival": arrival["queue_length_after"],
                 "outcome": outcome,
                 "transmit_time_s": tx["time_s"] if tx else None,
                 "frame": tx["frame"] if tx else None,
@@ -109,6 +114,32 @@ def simulate_levels(levels, settings):
             progress.progress(completed / total_runs, text=f"{scenario}: {name} ({completed}/{total_runs})")
     progress.empty()
     return pd.DataFrame(rows), bundles
+
+
+def save_run_artifacts(summary, flows, settings):
+    """Save the web run's measurements, packet event records, and interactive graph."""
+    run_dir = Path("results/streamlit") / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    run_dir.mkdir(parents=True, exist_ok=False)
+    summary.to_csv(run_dir / "comparison.csv", index=False)
+    all_flows = []
+    for (scenario, algorithm), frame in flows.items():
+        all_flows.append(frame.assign(scenario=scenario, scheduler=algorithm))
+        safe_scenario = scenario.lower().replace(" ", "_")
+        safe_algorithm = algorithm.lower().replace(" ", "_")
+        frame.to_csv(run_dir / f"{safe_scenario}_{safe_algorithm}_packet_flow.csv", index=False)
+    combined = pd.concat(all_flows, ignore_index=True) if all_flows else pd.DataFrame()
+    combined.to_csv(run_dir / "packet_flow_all.csv", index=False)
+    fig = make_metric_grid(summary, settings["capacity_mbps"])
+    fig.write_html(run_dir / "comparison.html", include_plotlyjs=True, full_html=True)
+    manifest = {
+        **settings,
+        "traffic_levels": summary[["scenario", "traffic_intensity"]].drop_duplicates().to_dict("records"),
+        "algorithms": list(ALGORITHMS),
+        "traffic_profile": vars(SimulationConfig().traffic),
+        "outputs": ["comparison.csv", "comparison.html", "packet_flow_all.csv"],
+    }
+    (run_dir / "configuration.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return run_dir, combined
 
 
 def performance_charts(summary: pd.DataFrame, capacity_mbps: float):
@@ -279,7 +310,11 @@ if run_clicked:
         }
         with st.spinner("Simulating packet traffic..."):
             summary, flows = simulate_levels(selected.to_dict("records"), settings)
-        st.session_state.simulation_run = {"summary": summary, "flows": flows, "settings": settings}
+            artifact_dir, combined_flow = save_run_artifacts(summary, flows, settings)
+        st.session_state.simulation_run = {
+            "summary": summary, "flows": flows, "settings": settings,
+            "artifact_dir": str(artifact_dir.resolve()), "combined_flow": combined_flow,
+        }
 
 if "simulation_run" not in st.session_state:
     st.info("Edit the traffic levels, then select **Run comparison**. The default run compares low, moderate, and high load.")
@@ -287,6 +322,15 @@ if "simulation_run" not in st.session_state:
 
 run = st.session_state.simulation_run
 summary, flows, settings = run["summary"], run["flows"], run["settings"]
+st.success(f"Run outputs saved to: {run['artifact_dir']}")
+output_col, flow_col = st.columns(2)
+with output_col:
+    st.download_button("Download interactive comparison graph (HTML)",
+        (Path(run["artifact_dir"]) / "comparison.html").read_bytes(),
+        "comparison.html", "text/html")
+with flow_col:
+    st.download_button("Download full packet-flow data (CSV)",
+        run["combined_flow"].to_csv(index=False), "packet_flow_all.csv", "text/csv")
 
 st.header("Scheduler comparison")
 st.caption("Bars share a scale within each metric. The throughput capacity line marks the maximum link rate. Loss is queue overflow; end-of-run backlog is counted separately.")
@@ -339,6 +383,7 @@ else:
             "Scheduler": name, "Outcome": packet.outcome,
             "Sent at (s)": packet.transmit_time_s,
             "Delay (ms)": packet.delay_ms,
+            "SS queue after arrival": packet.subscriber_queue_after_arrival,
             "Frame": packet.frame,
             "Decision": packet.scheduler_decision or packet.drop_reason or "Still queued at end",
         })

@@ -1,6 +1,6 @@
 # Version 2 status
 
-Implemented: seeded shared arrival traces; timestamp-eligible packet admission; finite per-subscriber queues with separate class queues; frame-bounded packet serialization; four schedulers; event, overflow, and queue logs; subscriber and class metrics; a terminal workflow with three named Week 4 load scenarios; a local Streamlit dashboard for manually configured traffic levels and packet-flow inspection; separate experiment families; CSV, PNG, and Markdown report outputs; Windows setup documentation.
+Implemented: seeded shared arrival traces; timestamp-eligible packet admission; finite per-subscriber queues with separate class queues; frame-bounded packet serialization; four schedulers; event, overflow, and queue logs; subscriber and class metrics; a terminal workflow with three named Week 4 load scenarios, packet-flow CSVs and terminal replay; a local Streamlit dashboard with packet animation, comparison charts, and saved run outputs; separate experiment families; CSV, PNG, and Markdown report outputs; Windows setup documentation.
 
 Validation on 2026-11-19:
 - 11 unit tests pass using the project virtual environment.

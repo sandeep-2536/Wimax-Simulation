@@ -1,6 +1,7 @@
 """Terminal entry point: run three Week 4 scenarios and build a results report."""
 import argparse
 import json
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -70,6 +71,7 @@ def packet_flow_records(bs):
              "traffic_type":arrival["traffic_type"],"size_bytes":arrival["size_bytes"],
              "arrival_time_s":arrival["time_s"],"admitted":arrival["admitted"],
              "queue_length_after_arrival":arrival["queue_length_after"],
+             "subscriber_queue_after_arrival":arrival["subscriber_queue_after"],
              "outcome":"admission dropped" if not arrival["admitted"] else "backlog",
              "transmit_time_s":"","frame":"","delay_ms":"","queue_before":"",
              "queue_after":"","scheduler_decision":"","drop_reason":"",
@@ -95,7 +97,7 @@ def print_packet_flow(records, per_outcome=5):
             base=(f"      pkt {row['packet_id']} SS-{row['subscriber_id']:02} "
                   f"{row['traffic_type']} {row['size_bytes']}B arrived {row['arrival_time_s']:.4f}s")
             if state=="transmitted":
-                print(base+f" -> queued(Q={row['queue_length_after_arrival']}) -> sent {row['transmit_time_s']:.4f}s, frame {row['frame']}, delay {row['delay_ms']:.2f}ms, Q {row['queue_before']}->{row['queue_after']}")
+                print(base+f" -> admitted(SS-Q={row['subscriber_queue_after_arrival']}, network-Q={row['queue_length_after_arrival']}) -> sent {row['transmit_time_s']:.4f}s, frame {row['frame']}, delay {row['delay_ms']:.2f}ms, SS-Q {row['queue_before']}->{row['queue_after']}")
                 print(f"        Decision: {row['scheduler_decision']}")
             elif state=="overflow drop":
                 print(base+f" -> dropped on admission ({row['drop_reason']})")
@@ -103,6 +105,22 @@ def print_packet_flow(records, per_outcome=5):
                 print(base+" -> rejected (subscriber buffer full)")
             else:
                 print(base+f" -> admitted, still queued at end (SS queue={row['final_subscriber_queue_packets']})")
+
+def animate_terminal_packet(row, scheduler, travel_steps=12):
+    """Animate one real transmission record in the terminal, then print its parameters."""
+    sid=int(row["subscriber_id"]);packet_id=int(row["packet_id"])
+    kind=str(row["traffic_type"]).upper();size=int(row["size_bytes"])
+    width=24
+    for position in range(width+1):
+        track="."*position+"o"+"."*(width-position)
+        sys.stdout.write(f"\r      SS-{sid:02} [{kind} #{packet_id}, {size} B] |{track}|> BS")
+        sys.stdout.flush()
+        time.sleep(0.025)
+    print()
+    print(f"        arrived={float(row['arrival_time_s']):.4f}s  sent={float(row['transmit_time_s']):.4f}s  "
+          f"frame={int(row['frame'])}  delay={float(row['delay_ms']):.2f}ms  "
+          f"queue={int(row['queue_before'])}->{int(row['queue_after'])}")
+    print(f"        scheduler decision: {row['scheduler_decision']}")
 
 def prompt_value(label, default, cast, valid):
     while True:
@@ -143,6 +161,7 @@ def manual_simulation():
     summary=[]
     print(f"\nConfiguration: {subscribers} subscribers, intensity={intensity:.2f}, duration={duration:g}s, capacity={capacity:g} Mbps, queue limit={queue_limit} packets/subscriber, seed={seed}.")
     print(f"Arrival rates per subscriber: voice={cfg.traffic.voice_pps*intensity:g}, video={cfg.traffic.video_pps*intensity:g}, data={cfg.traffic.data_pps*intensity:g} packets/s.")
+    print(f"Packet sizes: voice={cfg.traffic.voice_size_bytes} B, video={cfg.traffic.video_size_bytes} B, data={cfg.traffic.data_size_bytes} B.")
     print(f"\nGenerated one shared trace: {len(trace):,} packets; expected offered load={cfg.expected_offered_mbps_per_subscriber*subscribers:.3f} Mbps.")
     print("Each selected scheduler will process this same trace.")
     for factory in selected:
@@ -157,15 +176,43 @@ def manual_simulation():
         pd.DataFrame(result["per_subscriber"]).to_csv(run_dir/f"{stem}_subscribers.csv",index=False)
         pd.DataFrame(result["per_traffic_class"]).to_csv(run_dir/f"{stem}_traffic_classes.csv",index=False)
         print(f"\n{scheduler.name}: throughput={result['throughput_mbps']:.3f} Mbps, delay={result['average_delay_ms']:.2f} ms, loss={result['packet_loss_percent']:.2f}%, backlog={result['queued_at_end']}")
-        if sample_count: print_packet_flow(records,sample_count)
+        if sample_count:
+            print_packet_flow(records,sample_count)
+            transmitted=next((record for record in records if record["outcome"]=="transmitted"),None)
+            if transmitted: animate_terminal_packet(transmitted,scheduler.name)
     pd.DataFrame(summary).to_csv(run_dir/"summary.csv",index=False)
+    manual_metric_charts(pd.DataFrame(summary),run_dir)
     manifest={"subscribers":subscribers,"traffic_intensity":intensity,"duration_s":duration,
         "capacity_mbps":capacity,"queue_limit_packets_per_subscriber":queue_limit,"seed":seed,
         "trace_packets":len(trace),"algorithms":[factory().name for factory in selected],
         "traffic_rates_pps_per_subscriber":{"voice":cfg.traffic.voice_pps*intensity,
             "video":cfg.traffic.video_pps*intensity,"data":cfg.traffic.data_pps*intensity}}
     (run_dir/"configuration.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    print(f"\nManual run files saved in: {run_dir.resolve()}")
+    print(f"\nManual run files, packet-flow CSVs, and comparison graphs saved in: {run_dir.resolve()}")
+
+def manual_metric_charts(df, folder):
+    """Create readable comparison PNGs for a user-configured manual run."""
+    specs=[("throughput_mbps","Throughput (Mbps)"),
+           ("average_delay_ms","Mean packet delay (ms)"),
+           ("packet_loss_percent","Packet loss (%)"),
+           ("jain_fairness","Subscriber fairness (Jain index)")]
+    colors=[ALGORITHM_COLORS.get(name,"#64748b") for name in df.algorithm]
+    for column,title in specs:
+        fig,ax=plt.subplots(figsize=(8,4.5))
+        bars=ax.bar(df.algorithm,df[column],color=colors)
+        ax.bar_label(bars,fmt="%.2f",padding=3,fontsize=9)
+        ax.set_title(title);ax.set_ylabel(title);ax.set_xlabel("Scheduler")
+        ax.tick_params(axis="x",rotation=12);ax.grid(axis="y",alpha=.25)
+        ax.set_ylim(bottom=0,top=max(.1,float(df[column].max())*1.2))
+        fig.tight_layout();fig.savefig(folder/f"manual_{column}.png",dpi=180);plt.close(fig)
+    fig,axes=plt.subplots(2,2,figsize=(12,8))
+    for ax,(column,title) in zip(axes.flat,specs):
+        bars=ax.bar(df.algorithm,df[column],color=colors)
+        ax.bar_label(bars,fmt="%.2f",padding=2,fontsize=8)
+        ax.set_title(title);ax.tick_params(axis="x",rotation=15);ax.grid(axis="y",alpha=.25)
+        ax.set_ylim(bottom=0,top=max(.1,float(df[column].max())*1.2))
+    fig.suptitle("Manual scheduler comparison")
+    fig.tight_layout();fig.savefig(folder/"manual_comparison_overview.png",dpi=180);plt.close(fig)
 
 def metric_charts(df, folder):
     specs=[("throughput_mbps","Successfully delivered throughput (Mbps)","throughput"),
@@ -287,11 +334,13 @@ def main():
     parser.add_argument("--duration",type=float,default=3.0,help="Seconds simulated per scenario (default: 3)")
     parser.add_argument("--output",default="results/reports",help="Output folder root")
     parser.add_argument("--traffic-details",action="store_true",help="Print per-algorithm voice, video, and data counts and rates after the summary")
+    parser.add_argument("--packet-flow-samples",type=int,default=1,help="Packet examples per outcome and scheduler in the terminal (default: 1; 0 disables examples)")
     args=parser.parse_args()
     if args.interactive:
         manual_simulation()
         return
     if args.duration<=0: parser.error("--duration must be positive")
+    if args.packet_flow_samples<0: parser.error("--packet-flow-samples cannot be negative")
     out=Path(args.output)/datetime.now().strftime("%Y%m%d_%H%M%S");out.mkdir(parents=True,exist_ok=True)
     rows=[]; defaults=SimulationConfig(duration_s=args.duration,seed=2026)
     base_load=defaults.expected_offered_mbps_per_subscriber
@@ -309,6 +358,7 @@ def main():
         trace=generate_trace(cfg)
         print(f"\n{scenario}: subscribers={users}, intensity={mult:.2f}, expected load={cfg.expected_offered_mbps_per_subscriber*users:.3f} Mbps")
         scenario_results=[]
+        scenario_flows=[]
         for factory in SCHEDULERS:
             scheduler=factory(cfg.weighted_priorities) if factory is WeightedPriorityScheduler else factory()
             result,bs=run_simulation(cfg,scheduler,trace)
@@ -316,9 +366,11 @@ def main():
             stem=f"{scenario.lower().replace(' ','_')}_{scheduler.name.lower().replace(' ','_')}"
             pd.DataFrame(bs.transmission_log).to_csv(out/f"{stem}_transmissions.csv",index=False)
             pd.DataFrame(bs.drop_log).to_csv(out/f"{stem}_drops.csv",index=False)
+            records=packet_flow_records(bs)
+            pd.DataFrame(records).to_csv(out/f"{stem}_packet_flow.csv",index=False)
             pd.DataFrame(result["per_subscriber"]).to_csv(out/f"{stem}_subscribers.csv",index=False)
             pd.DataFrame(result["per_traffic_class"]).to_csv(out/f"{stem}_traffic_classes.csv",index=False)
-            scenario_results.append(result)
+            scenario_results.append(result);scenario_flows.append((scheduler.name,records))
         print("\n  Scheduler comparison:")
         headers=["Algorithm","Throughput Mbps","Bytes sent","Delay ms","Loss %","Fairness"]
         table_rows=[[r["algorithm"],f"{r['throughput_mbps']:.3f}",f"{r['delivered_bytes']:,}",
@@ -333,6 +385,16 @@ def main():
             table_rows.append([kind,f"{common['generated_packets']:,}",f"{common['generated_bytes']:,}"]+
                               [f"{t['transmitted_bytes']:,}" for t in class_rows])
         print_table(headers,table_rows,[8,9,12,11,10,12,14])
+        print("\n  Packet flow (recorded arrivals, queue outcomes, and transmissions):")
+        if args.packet_flow_samples:
+            for scheduler_name,records in scenario_flows:
+                print(f"    {scheduler_name}:")
+                print_packet_flow(records,args.packet_flow_samples)
+                transmitted=next((record for record in records if record["outcome"]=="transmitted"),None)
+                if transmitted:
+                    animate_terminal_packet(transmitted,scheduler_name)
+        else:
+            print("    Terminal samples disabled; complete packet-flow CSVs are still saved for each scheduler.")
         if args.traffic_details:
             print("\n  Offered traffic (common to all schedulers):")
             print("    Class    Generated packets    Offered Mbps")
@@ -344,8 +406,8 @@ def main():
                 for traffic in result["per_traffic_class"]:
                     print(f"      {traffic['traffic_type']:6} generated={traffic['generated_packets']:5}  transmitted={traffic['transmitted_packets']:5}  dropped={traffic['dropped_packets']:4}  offered={traffic['offered_load_mbps']:.3f} Mbps  delivered={traffic['throughput_mbps']:.3f} Mbps")
         if scenario != SCENARIOS[-1][0]:
-            print("\n  Analyzing next traffic load... (3-second packet replay)\n")
-            replay_packet_transfers(bs.transmission_log,scenario,scenario_results[-1]["algorithm"])
+            print("\n  Analyzing next traffic load...\n")
+            time.sleep(3)
     df=pd.DataFrame(rows);df.to_csv(out/"scenario_results.csv",index=False)
     df[["scenario","algorithm","generated_packets","dropped_packets","packet_loss_percent"]].to_csv(out/"packet_loss_plot_data.csv",index=False)
     manifest={"duration_s":args.duration,"seed":2026,"link_rate_bps":defaults.link_rate_bps,"frame_duration_s":defaults.frame_duration_s,

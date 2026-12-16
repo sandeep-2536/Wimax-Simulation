@@ -44,11 +44,11 @@ If PowerShell activation is unavailable, call the environment's Python directly:
 .\venv\Scripts\python.exe -m streamlit run .\app.py
 ```
 
-This command uses the project virtual environment, where Streamlit is installed. If you have activated `venv`, `python -m streamlit run .\app.py` works too. Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. Edit or add traffic levels and intensity multipliers, then select **Run comparison**. The dashboard always compares all four schedulers using the same packet arrivals for each level. The compact charts show throughput, delay, loss, and fairness side by side; the table includes packet counts, bytes sent, offered load, delay, loss, and backlog. Expand **Advanced settings** only when you need to change users, run duration, link capacity, queue size, or random seed.
+This command uses the project virtual environment, where Streamlit is installed. If you have activated `venv`, `python -m streamlit run .\app.py` works too. Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. Edit or add traffic levels and intensity multipliers, then select **Run comparison**. The dashboard always compares all four schedulers using the same packet arrivals for each level. The compact charts show throughput, delay, loss, and fairness side by side; the table includes packet counts, bytes sent, offered load, delay, loss, and backlog. Expand **Advanced settings** only when you need to change users, run duration, link capacity, queue size, or random seed. Each run saves the comparison CSV, a standalone interactive graph, configuration, and complete per-scheduler packet-flow CSVs under `results/streamlit/<run-id>/`.
 
 In **Packet flow replay**, choose a traffic level and packet from its generated trace. The animation compares that same packet across all schedulers: it travels to the base station if sent, stops at a drop, or remains queued. A table shows each scheduler's outcome and decision. Download the selected traffic level's packet outcomes for all four schedulers as CSV.
 
-The simulation results stay in the dashboard session; the dashboard does not upload them to a service. The app is an interface to the same MAC simulation engine used by the terminal commands below.
+The app uses the same MAC simulation engine as the terminal commands below. The graph is also downloadable as standalone HTML; packet-flow tables are downloadable as CSV.
 
 ### Preset three-scenario comparison
 
@@ -56,7 +56,7 @@ The simulation results stay in the dashboard session; the dashboard does not upl
 python .\main.py
 ```
 
-This runs low, moderate, and high load cases. Each case compares all four schedulers on a shared packet-arrival trace. The terminal prints summary tables, byte totals by traffic class, a short analysis, and where its report and graphs were saved. Between cases, it pauses for three seconds and replays a few actual transmission events from the completed case.
+This runs low, moderate, and high load cases. Each case compares all four schedulers on a shared packet-arrival trace. The terminal prints summary tables, byte totals by traffic class, packet-flow samples with packet IDs/classes/sizes/timestamps/queue states, and a short ASCII animation of a real transmission for each scheduler. Full packet event records, transmission/drop logs, PNG graphs, and the Markdown report are saved in the printed `results/reports/<run-id>/` folder. Between cases, it prints “Analyzing next traffic load...” and pauses for three seconds.
 
 Use a longer simulation duration with:
 
@@ -87,9 +87,9 @@ The program prompts for:
 - Scheduler or schedulers to run
 - Number of packet-flow examples to display for each outcome
 
-For each selected scheduler, the terminal shows real packet events: arrival, queue admission, transmission, overflow drop, or packet still queued at the end. It also prints the scheduler decision and frame for transmitted packets. All selected schedulers use the same generated trace, so their outcomes are comparable.
+For each selected scheduler, the terminal shows real packet events: arrival, queue admission, transmission, overflow drop, or packet still queued at the end. It also animates a transmitted packet and prints its ID, subscriber, class, payload size, arrival/transmit time, frame, delay, queue occupancy, and scheduler decision. All selected schedulers use the same generated trace, so their outcomes are comparable.
 
-The manual run saves full packet-flow, transmission, drop, per-subscriber, per-traffic-class, and summary CSV files, along with the run configuration, under `results/manual/<run-id>/`. The terminal sample count only limits what it displays; the CSV contains the complete packet-flow record.
+The manual run saves full packet-flow, transmission, drop, per-subscriber, per-traffic-class, and summary CSV files, PNG comparison graphs, and the run configuration under `results/manual/<run-id>/`. The terminal sample count only limits what it displays; the CSV contains the complete packet-flow record.
 
 ## Traffic and configuration
 
@@ -136,7 +136,7 @@ Each default run creates `results/reports/<run-id>/` containing:
 - `comparison_overview.png`, a four-panel comparison of throughput, delay, packet loss, and fairness across all four schedulers.
 - Separate `throughput_comparison.png`, `delay_comparison.png`, `packet_loss_comparison.png`, and `fairness_comparison.png` graphs.
 - `scenario_results.csv` and `packet_loss_plot_data.csv`.
-- Transmission, drop, subscriber, and traffic-class CSVs for each scenario and scheduler.
+- Packet-flow, transmission, drop, subscriber, and traffic-class CSVs for each scenario and scheduler.
 - `configuration.json` with seed and scenario settings.
 
 The packet-loss graph labels bars with the exact percentages from the result table. A moderate-load loss of 0% can occur while queues still contain packets: those packets contribute to backlog, not overflow drops.

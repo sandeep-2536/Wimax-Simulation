@@ -31,7 +31,8 @@ def run_simulation(config, scheduler, trace=None):
                 bs.arrival_log.append({"time_s": p.arrival_time_s, "packet_id": p.packet_id,
                     "subscriber_id": p.subscriber_id, "traffic_type": p.traffic_type,
                     "size_bytes": p.size_bytes, "admitted": accepted,
-                    "queue_length_after":bs.queued_packets()})
+                    "queue_length_after":bs.queued_packets(),
+                    "subscriber_queue_after":bs.subscribers[p.subscriber_id].queued_packets()})
                 if accepted: bs.admitted += 1
                 else: bs.class_dropped[p.traffic_type] += 1; bs.drop_log.append({"time_s":p.arrival_time_s,"packet_id":p.packet_id,"subscriber_id":p.subscriber_id,"traffic_type":p.traffic_type,"size_bytes":p.size_bytes,"reason":"queue overflow"})
             remaining = config.frame_capacity_bits - spent

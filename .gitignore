@@ -29,6 +29,7 @@ desktop.ini
 # Local audit backup and run output
 backups/
 results/manual/
+results/streamlit/
 results/v2/
 results/csv/
 results/graphs/
