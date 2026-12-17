@@ -28,7 +28,7 @@ from wimax_mac.flow_inspector import (
     format_terminal_scenario_summary,
 )
 from wimax_mac.schedulers import (
-    FIFOScheduler,
+    FCFSScheduler,
     PriorityScheduler,
     RoundRobinScheduler,
     WeightedPriorityScheduler,
@@ -44,14 +44,14 @@ st.set_page_config(
 )
 
 ALGORITHMS = {
-    "FIFO": FIFOScheduler,
+    "FCFS": FCFSScheduler,
     "Round Robin": RoundRobinScheduler,
     "Strict Priority": PriorityScheduler,
     "Weighted Priority": WeightedPriorityScheduler,
 }
 
 ALGORITHM_COLORS = {
-    "FIFO": "#38bdf8",
+    "FCFS": "#38bdf8",
     "Round Robin": "#f59e0b",
     "Strict Priority": "#10b981",
     "Weighted Priority": "#a855f7",
@@ -213,55 +213,72 @@ def _render_live_console_html(
     total_scenarios: int,
     status_line: str,
     progress_pct: float,
-    packet_anim: dict | None,
+    lanes_anim: list[dict] | None,
     completed_cards: list[str],
+    packet_banner: str = "",
 ) -> str:
-    """Build sleek dark-navy live simulation & packet-transfer animation HTML."""
-    pkt_html = ""
-    if packet_anim is not None:
-        pct = packet_anim["pct"]
-        col = packet_anim["color"]
-        badge = _html.escape(packet_anim["badge"])
-        left_lbl = _html.escape(packet_anim["left_label"])
-        right_lbl = _html.escape(packet_anim["right_label"])
-        meta_lbl = _html.escape(packet_anim["meta"])
-        pkt_html = f"""
-        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#081020;border:1px solid rgba(56,189,248,0.28);">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;">
-            <span style="color:#f8fafc;font-weight:700;">{left_lbl}</span>
-            <span style="color:{col};font-weight:700;">{badge}</span>
-            <span style="color:#cbd5e1;font-weight:700;">{right_lbl}</span>
-          </div>
-          <div style="position:relative;height:14px;border-radius:999px;background:#111d35;border:1px solid rgba(148,163,184,0.2);overflow:hidden;">
-            <div style="height:100%;width:{pct:.1f}%;background:linear-gradient(90deg, rgba(56,189,248,0.25), {col});border-radius:999px;"></div>
-            <div style="position:absolute;top:1px;left:calc({pct:.1f}% - 6px);width:12px;height:12px;border-radius:50%;background:{col};box-shadow:0 0 10px {col};border:2px solid #ffffff;"></div>
-          </div>
-          <div style="margin-top:6px;font-size:11.5px;color:#94a3b8;">{meta_lbl}</div>
-        </div>
-        """
+    """Build sleek dark-navy 4-scheduler side-by-side live simulation & packet animation HTML."""
+    lanes_html = ""
+    if lanes_anim:
+        lane_rows = []
+        for ln in lanes_anim:
+            pct = ln["pct"]
+            col = ln["color"]
+            alg_col = ln["alg_color"]
+            alg = _html.escape(ln["algorithm"])
+            badge = _html.escape(ln["badge"])
+            pkt_info = _html.escape(ln["pkt_info"])
+            metrics_line = _html.escape(ln["metrics_line"])
+            lane_rows.append(
+                f'<div style="background:#081020;border:1px solid rgba(148,163,184,0.18);border-left:4px solid {alg_col};border-radius:10px;padding:8px 11px;margin-bottom:7px;">'
+                f'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">'
+                f'<span style="color:#f8fafc;font-weight:700;font-size:12.5px;">{alg} <span style="color:#94a3b8;font-weight:500;font-size:11px;">· {pkt_info}</span></span>'
+                f'<span style="color:{col};font-weight:700;font-size:11.5px;">{badge}</span>'
+                f'</div>'
+                f'<div style="display:grid;grid-template-columns:1.35fr 1.65fr;gap:12px;align-items:center;">'
+                f'<div>'
+                f'<div style="display:flex;justify-content:space-between;font-size:10px;color:#64748b;margin-bottom:2px;"><span>SS Queue</span><span>Scheduler</span><span>BS / Result</span></div>'
+                f'<div style="position:relative;height:12px;border-radius:999px;background:#111d35;border:1px solid rgba(148,163,184,0.2);overflow:hidden;">'
+                f'<div style="height:100%;width:{pct:.1f}%;background:linear-gradient(90deg, rgba(56,189,248,0.22), {col});border-radius:999px;"></div>'
+                f'<div style="position:absolute;top:1px;left:calc({pct:.1f}% - 5px);width:10px;height:10px;border-radius:50%;background:{col};box-shadow:0 0 8px {col};border:1.5px solid #ffffff;"></div>'
+                f'</div>'
+                f'</div>'
+                f'<div style="font-size:11.5px;color:#cbd5e1;text-align:right;font-variant-numeric:tabular-nums;">{metrics_line}</div>'
+                f'</div>'
+                f'</div>'
+            )
+        banner_html = (
+            f'<div style="font-size:11.5px;color:#7dd3fc;font-weight:600;margin-bottom:7px;">{_html.escape(packet_banner)}</div>'
+            if packet_banner
+            else ""
+        )
+        lanes_html = f'<div style="margin-top:10px;">{banner_html}{"".join(lane_rows)}</div>'
 
     cards_html = "".join(completed_cards)
-    return f"""
-    <div style="background:linear-gradient(180deg,#0d172d 0%,#081020 100%);border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 12px 28px rgba(2,6,23,0.5);">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>
-          <span style="font-size:13px;font-weight:700;color:#f8fafc;letter-spacing:0.04em;">LIVE PACKET FLOW &amp; PERCENTAGE MONITOR</span>
-        </div>
-        <span style="font-size:12px;font-weight:600;color:#7dd3fc;background:rgba(14,116,144,0.22);border:1px solid rgba(56,189,248,0.35);padding:2px 10px;border-radius:999px;">
-          Scenario {active_idx}/{total_scenarios} · {_html.escape(active_scenario)} ({progress_pct:.0f}%)
-        </span>
-      </div>
-      <div style="margin-top:8px;font-size:12.5px;color:#cbd5e1;">{_html.escape(status_line)}</div>
-      <div style="margin-top:6px;height:6px;border-radius:999px;background:#1e293b;overflow:hidden;">
-        <div style="height:100%;width:{progress_pct:.1f}%;background:linear-gradient(90deg,#0284c7,#10b981);"></div>
-      </div>
-      {pkt_html}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:10px;">
-        {cards_html}
-      </div>
-    </div>
-    """
+    grid_html = (
+        f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:10px;">{cards_html}</div>'
+        if cards_html
+        else ""
+    )
+    return (
+        f'<div style="background:linear-gradient(180deg,#0d172d 0%,#081020 100%);border:1px solid rgba(56,189,248,0.35);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 12px 28px rgba(2,6,23,0.5);font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;">'
+        f'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">'
+        f'<div style="display:flex;align-items:center;gap:8px;">'
+        f'<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>'
+        f'<span style="font-size:13px;font-weight:700;color:#f8fafc;letter-spacing:0.04em;">LIVE 4-SCHEDULER SIDE-BY-SIDE FLOW &amp; OUTPUTS</span>'
+        f'</div>'
+        f'<span style="font-size:12px;font-weight:600;color:#7dd3fc;background:rgba(14,116,144,0.22);border:1px solid rgba(56,189,248,0.35);padding:2px 10px;border-radius:999px;">'
+        f'Scenario {active_idx}/{total_scenarios} · {_html.escape(active_scenario)} ({progress_pct:.0f}%)'
+        f'</span>'
+        f'</div>'
+        f'<div style="margin-top:8px;font-size:12.5px;color:#cbd5e1;">{_html.escape(status_line)}</div>'
+        f'<div style="margin-top:6px;height:6px;border-radius:999px;background:#1e293b;overflow:hidden;">'
+        f'<div style="height:100%;width:{progress_pct:.1f}%;background:linear-gradient(90deg,#0284c7,#10b981);"></div>'
+        f'</div>'
+        f'{lanes_html}'
+        f'{grid_html}'
+        f'</div>'
+    )
 
 
 def simulate_levels(levels, settings, show_progress: bool = True, live_slot=None, animate_replay: bool = False):
@@ -287,17 +304,16 @@ def simulate_levels(levels, settings, show_progress: bool = True, live_slot=None
         )
         expected_mbps = config.expected_offered_mbps_per_subscriber * num_subs
         if live_slot is not None and animate_replay:
-            live_slot.markdown(
+            live_slot.html(
                 _render_live_console_html(
                     scenario,
                     s_idx,
                     len(levels),
-                    f"Generating shared trace & running schedulers: subscribers={num_subs}, intensity={intensity:.2f}, expected load={expected_mbps:.3f} Mbps...",
+                    f"Generating shared arrival trace & evaluating all 4 schedulers: {num_subs} subscribers, {intensity:.2f}x intensity, expected load {expected_mbps:.3f} Mbps...",
                     (completed / max(1, total_runs)) * 100.0,
                     None,
                     completed_cards,
-                ),
-                unsafe_allow_html=True,
+                )
             )
 
         trace = generate_trace(config)
@@ -317,84 +333,111 @@ def simulate_levels(levels, settings, show_progress: bool = True, live_slot=None
             if progress is not None:
                 progress.progress(completed / total_runs, text=f"{scenario}: {name} ({completed}/{total_runs})")
 
-        # Build live completed card with visual percentage bars for this scenario
-        fifo_r = next((r for r in scen_rows if r["algorithm"] == "FIFO"), scen_rows[0])
-        gen_n = max(1, int(fifo_r["generated_packets"]))
-        deliv_pct = 100.0 * int(fifo_r["delivered_packets"]) / gen_n
-        loss_pct = float(fifo_r["packet_loss_percent"])
-        util_pct = min(100.0, float(fifo_r["bandwidth_utilization_percent"]))
+        # Build clean completed card showing all 4 schedulers for this scenario
+        sched_lines = []
+        for r in scen_rows:
+            alg_c = ALGORITHM_COLORS[r["algorithm"]]
+            sched_lines.append(
+                f'<div style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-bottom:1px solid rgba(148,163,184,0.08);">'
+                f'<span style="color:{alg_c};font-weight:700;">{_html.escape(r["algorithm"])}</span>'
+                f'<span style="color:#e2e8f0;font-variant-numeric:tabular-nums;">{r["throughput_mbps"]:.3f} Mbps · {r["average_delay_ms"]:.1f} ms · {r["packet_loss_percent"]:.2f}% loss</span>'
+                f'</div>'
+            )
         completed_cards.append(
-            f"""
-            <div style="background:#0f172a;border:1px solid rgba(16,185,129,0.35);border-radius:10px;padding:9px 11px;">
-              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#6ee7b7;margin-bottom:5px;">
-                <span>✓ {_html.escape(scenario)} ({num_subs} SS · {intensity:.2f}x)</span>
-                <span>{fifo_r['throughput_mbps']:.2f} Mbps</span>
-              </div>
-              <div style="font-size:10.5px;color:#94a3b8;display:flex;justify-content:space-between;"><span>Delivered</span><span style="color:#34d399;font-weight:700;">{deliv_pct:.1f}%</span></div>
-              <div style="height:5px;border-radius:999px;background:#1e293b;margin:2px 0 5px 0;overflow:hidden;"><div style="height:100%;width:{deliv_pct:.1f}%;background:#10b981;"></div></div>
-              <div style="font-size:10.5px;color:#94a3b8;display:flex;justify-content:space-between;"><span>Overflow Loss</span><span style="color:#f87171;font-weight:700;">{loss_pct:.1f}%</span></div>
-              <div style="height:5px;border-radius:999px;background:#1e293b;margin:2px 0 5px 0;overflow:hidden;"><div style="height:100%;width:{min(100.0, loss_pct):.1f}%;background:#ef4444;"></div></div>
-              <div style="font-size:10.5px;color:#94a3b8;display:flex;justify-content:space-between;"><span>Link Utilization</span><span style="color:#38bdf8;font-weight:700;">{util_pct:.1f}%</span></div>
-              <div style="height:5px;border-radius:999px;background:#1e293b;margin-top:2px;overflow:hidden;"><div style="height:100%;width:{util_pct:.1f}%;background:#38bdf8;"></div></div>
-            </div>
-            """
+            f'<div style="background:#0f172a;border:1px solid rgba(16,185,129,0.35);border-radius:10px;padding:9px 11px;">'
+            f'<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#6ee7b7;margin-bottom:5px;">'
+            f'<span>✓ {_html.escape(scenario)} ({num_subs} SS · {intensity:.2f}x)</span>'
+            f'<span style="color:#94a3b8;font-weight:600;">{expected_mbps:.2f} Mbps offered</span>'
+            f'</div>'
+            f'{"".join(sched_lines)}'
+            f'</div>'
         )
 
-        # Animate live packet transfers from this scenario before advancing to the next load
-        if live_slot is not None and animate_replay:
-            wp_df = bundles[(scenario, "Weighted Priority")]
-            tx_df = wp_df[wp_df["outcome"] == "Transmitted"]
-            drop_df = wp_df[wp_df["outcome"] == "Overflow drop"]
-            samples_to_animate = []
-            if not tx_df.empty:
-                for pick in sorted({0, len(tx_df) // 2}):
-                    samples_to_animate.append(tx_df.iloc[pick])
-            if not drop_df.empty:
-                samples_to_animate.append(drop_df.iloc[len(drop_df) // 3])
+        # Animate ALL 4 schedulers side-by-side on a shared packet from this scenario
+        if live_slot is not None and animate_replay and trace:
+            # Prefer a packet with differing outcomes/delays across the 4 schedulers if available
+            ref_df = bundles[(scenario, "FCFS")]
+            sample_pid = int(ref_df.iloc[min(len(ref_df) - 1, max(0, len(ref_df) // 3))]["packet_id"])
+            outcome_df = pd.DataFrame(
+                {alg: bundles[(scenario, alg)].set_index("packet_id")["outcome"] for alg in ALGORITHMS}
+            )
+            diff_pids = outcome_df[outcome_df.nunique(axis=1) > 1].index.tolist()
+            if diff_pids:
+                sample_pid = int(diff_pids[len(diff_pids) // 2])
 
-            for pkt_row in samples_to_animate:
-                kind = str(pkt_row["traffic_type"])
-                t_col = TRAFFIC_META[kind]["color"]
-                is_tx = pkt_row["outcome"] == "Transmitted"
-                max_pct = 98.0 if is_tx else 48.0
-                steps = 8
-                for step_i in range(steps + 1):
-                    frac = step_i / steps
-                    cur_pct = 4.0 + (max_pct - 4.0) * frac
-                    if is_tx:
-                        badge = f"Frame #{int(pkt_row['frame'])} · Delivered" if step_i == steps else "Transmitting -> BS"
-                        status_col = "#10b981" if step_i == steps else t_col
-                        meta = (
-                            f"Weighted Priority · SS-{int(pkt_row['subscriber_id']):02d} ({kind.title()}, {int(pkt_row['size_bytes']):,} B) "
-                            f"· Arrival {float(pkt_row['arrival_time_s']):.4f} s · TX {float(pkt_row['transmit_time_s']):.4f} s · Delay {float(pkt_row['delay_ms']):.2f} ms"
-                        )
+            sample_j_ref = journeys[(scenario, "FCFS")][sample_pid]
+            pkt_banner = (
+                f"Side-by-Side Trace Replay — Packet #{sample_pid:,} · "
+                f"{sample_j_ref['subscriber_label']} · {sample_j_ref['traffic_label']} ({sample_j_ref['size_bytes']:,} B) · "
+                f"Arrived {sample_j_ref['arrival_time_s']:.4f} s"
+            )
+            scen_row_map = {r["algorithm"]: r for r in scen_rows}
+            steps = 10
+            for step_i in range(steps + 1):
+                frac = step_i / steps
+                lanes_anim = []
+                for alg_name in ALGORITHMS:
+                    j = journeys[(scenario, alg_name)][sample_pid]
+                    sr = scen_row_map[alg_name]
+                    outcome = j["outcome"]
+                    max_pct = 96.0 if outcome == "Transmitted" else (42.0 if outcome == "Overflow drop" else 56.0)
+                    cur_pct = 5.0 + (max_pct - 5.0) * frac
+                    if outcome == "Transmitted":
+                        badge = f"Transmitted (Frame #{j['frame']}, {j['delay_ms']:.2f} ms)" if step_i == steps else "Scheduling -> Frame TX"
+                        col = "#10b981" if step_i == steps else TRAFFIC_META[j["traffic_type"]]["color"]
+                    elif outcome == "Overflow drop":
+                        badge = "Overflow Drop (Queue Full)" if step_i == steps else "Checking SS Queue..."
+                        col = "#ef4444" if step_i == steps else TRAFFIC_META[j["traffic_type"]]["color"]
                     else:
-                        badge = "OVERFLOW DROP (Queue Full)" if step_i == steps else "Checking SS Queue..."
-                        status_col = "#ef4444" if step_i == steps else t_col
-                        meta = (
-                            f"Weighted Priority · SS-{int(pkt_row['subscriber_id']):02d} ({kind.title()}, {int(pkt_row['size_bytes']):,} B) "
-                            f"· Arrived {float(pkt_row['arrival_time_s']):.4f} s · Rejected ({pkt_row['drop_reason']})"
-                        )
-                    live_slot.markdown(
-                        _render_live_console_html(
-                            scenario,
-                            s_idx,
-                            len(levels),
-                            f"Packet-transfer replay: {scenario} (expected load {expected_mbps:.3f} Mbps) — {completed}/{total_runs} runs complete",
-                            (completed / max(1, total_runs)) * 100.0,
-                            {
-                                "pct": cur_pct,
-                                "color": status_col,
-                                "badge": badge,
-                                "left_label": f"SS-{int(pkt_row['subscriber_id']):02d} [{kind.upper()} #{int(pkt_row['packet_id'])}]",
-                                "right_label": "BASE STATION (BS)" if is_tx else "QUEUE GATE",
-                                "meta": meta,
-                            },
-                            completed_cards,
-                        ),
-                        unsafe_allow_html=True,
+                        badge = f"Backlog at End (Pos #{j['backlog_position']})" if step_i == steps else "Queued in SS Buffer"
+                        col = "#f59e0b" if step_i == steps else TRAFFIC_META[j["traffic_type"]]["color"]
+
+                    lanes_anim.append(
+                        {
+                            "algorithm": alg_name,
+                            "alg_color": ALGORITHM_COLORS[alg_name],
+                            "pct": cur_pct,
+                            "color": col,
+                            "badge": badge,
+                            "pkt_info": f"{j['traffic_label']} #{sample_pid:,}",
+                            "metrics_line": (
+                                f"TP: {sr['throughput_mbps']:.3f} Mbps · "
+                                f"Bytes: {int(sr['delivered_bytes']):,} · "
+                                f"Delay: {sr['average_delay_ms']:.2f} ms · "
+                                f"Loss: {sr['packet_loss_percent']:.2f}% · "
+                                f"Fair: {sr['jain_fairness']:.3f}"
+                            ),
+                        }
                     )
-                    time.sleep(0.05)
+
+                live_slot.html(
+                    _render_live_console_html(
+                        scenario,
+                        s_idx,
+                        len(levels),
+                        f"{scenario}: subscribers={num_subs}, intensity={intensity:.2f}, expected load={expected_mbps:.3f} Mbps",
+                        (completed / max(1, total_runs)) * 100.0,
+                        lanes_anim,
+                        completed_cards,
+                        packet_banner=pkt_banner,
+                    )
+                )
+                time.sleep(0.14)
+            time.sleep(0.55)
+
+    if live_slot is not None and animate_replay and completed_cards:
+        live_slot.html(
+            _render_live_console_html(
+                "All Scenarios Complete",
+                len(levels),
+                len(levels),
+                "Completed all scenarios across FCFS, Round Robin, Strict Priority, and Weighted Priority. Inspect the live 4-scheduler comparison and percentage breakdown below.",
+                100.0,
+                lanes_anim if levels and trace else None,
+                completed_cards,
+                packet_banner=pkt_banner if levels and trace else "",
+            )
+        )
 
     if progress is not None:
         progress.empty()
@@ -575,42 +618,20 @@ def render_performance_summary(summary: pd.DataFrame, class_summary: pd.DataFram
         meta = TRAFFIC_META[kind]
         c_row = class_rows[class_rows["traffic_type"] == kind].iloc[0]
         with cols[idx]:
-            st.markdown(
-                f"""
-                <div class="class-card" style="border-top: 3px solid {meta['color']};">
-                  <div class="class-card-hdr">
-                    <span style="color:#f8fafc;">● {meta['label']} Traffic</span>
-                    <span style="color:{meta['color']};font-size:0.82rem;">{float(c_row['throughput_mbps']):.3f} Mbps</span>
-                  </div>
-                  <div class="class-stat-grid">
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Generated</div>
-                      <div class="class-stat-val">{int(c_row['generated_packets']):,}</div>
-                    </div>
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Transmitted</div>
-                      <div class="class-stat-val" style="color:#34d399;">{int(c_row['transmitted_packets']):,}</div>
-                    </div>
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Dropped / Bklg</div>
-                      <div class="class-stat-val">{int(c_row['dropped_packets']):,} / {int(c_row['remaining_packets']):,}</div>
-                    </div>
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Mean Delay</div>
-                      <div class="class-stat-val">{float(c_row['average_delay_ms']):.2f} ms</div>
-                    </div>
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Loss %</div>
-                      <div class="class-stat-val">{float(c_row['packet_loss_percent']):.2f}%</div>
-                    </div>
-                    <div class="class-stat">
-                      <div class="class-stat-lbl">Service Share</div>
-                      <div class="class-stat-val">{float(c_row['service_distribution_percent']):.1f}%</div>
-                    </div>
-                  </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            st.html(
+                f'<div class="class-card" style="border-top: 3px solid {meta["color"]};">'
+                f'<div class="class-card-hdr">'
+                f'<span style="color:#f8fafc;">● {meta["label"]} Traffic</span>'
+                f'<span style="color:{meta["color"]};font-size:0.82rem;">{float(c_row["throughput_mbps"]):.3f} Mbps</span>'
+                f'</div>'
+                f'<div class="class-stat-grid">'
+                f'<div class="class-stat"><div class="class-stat-lbl">Generated</div><div class="class-stat-val">{int(c_row["generated_packets"]):,}</div></div>'
+                f'<div class="class-stat"><div class="class-stat-lbl">Transmitted</div><div class="class-stat-val" style="color:#34d399;">{int(c_row["transmitted_packets"]):,}</div></div>'
+                f'<div class="class-stat"><div class="class-stat-lbl">Dropped / Bklg</div><div class="class-stat-val">{int(c_row["dropped_packets"]):,} / {int(c_row["remaining_packets"]):,}</div></div>'
+                f'<div class="class-stat"><div class="class-stat-lbl">Mean Delay</div><div class="class-stat-val">{float(c_row["average_delay_ms"]):.2f} ms</div></div>'
+                f'<div class="class-stat"><div class="class-stat-lbl">Loss %</div><div class="class-stat-val">{float(c_row["packet_loss_percent"]):.2f}%</div></div>'
+                f'<div class="class-stat"><div class="class-stat-lbl">Service Share</div><div class="class-stat-val">{float(c_row["service_distribution_percent"]):.1f}%</div></div>'
+                f'</div></div>'
             )
 
 
@@ -632,8 +653,9 @@ def _apply_overload_preset() -> None:
 
 
 def _apply_reference_preset() -> None:
-    """Callback to run the exact reference benchmark config (5/10/20 SS, 3.0s, queue=100, seed=2026)."""
-    st.session_state.cfg_queue_limit = 100
+    """Callback to run the reference benchmark config (5/10/20 SS, 3.0s, selected queue, seed=2026)."""
+    q_size = int(st.session_state.get("ref_queue_limit", 100))
+    st.session_state.cfg_queue_limit = q_size
     st.session_state.cfg_duration_s = 3.0
     st.session_state.cfg_subscribers = 10
     st.session_state.cfg_capacity_mbps = 10.0
@@ -643,14 +665,13 @@ def _apply_reference_preset() -> None:
         "subscribers": 10,
         "duration_s": 3.0,
         "capacity_mbps": 10.0,
-        "queue_limit": 100,
+        "queue_limit": q_size,
         "seed": 2026,
     }
     execute_simulation_run(DEFAULT_LEVELS.copy(), ref_settings, show_progress=False)
     st.session_state["preset_notice"] = (
-        "Loaded Reference Benchmark (Low: 5 SS / 0.50, Moderate: 10 SS / 1.00, "
-        "High: 20 SS / 1.50 · 3.0 s · 10 Mbps · Queue=100 · Seed=2026). "
-        "See real outputs in the Scenario Summary Report below."
+        f"Loaded Reference Benchmark (Low: 5 SS / 0.50, Moderate: 10 SS / 1.00, "
+        f"High: 20 SS / 1.50 · 3.0 s · 10 Mbps · Queue={q_size} · Seed=2026)."
     )
 
 
@@ -663,19 +684,14 @@ def _pick_sample_packet(packet_id: int) -> None:
 def main() -> None:
     inject_dashboard_css()
 
-    st.markdown(
-        """
-        <div class="hero-header">
-          <div>
-            <h1 class="hero-title">📡 WiMAX MAC Scheduling &amp; Packet Flow Lab</h1>
-            <div class="hero-sub">
-              Interactive packet-level visualization of FIFO, Round Robin, Strict Priority, and Weighted Priority scheduling on shared arrival traces.
-            </div>
-          </div>
-          <span class="scope-badge">WiMAX-Inspired MAC-Level Model · No PHY / OFDMA Layer</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    st.html(
+        '<div class="hero-header">'
+        '<div>'
+        '<h1 class="hero-title">📡 WiMAX MAC Scheduling &amp; Packet Flow Lab</h1>'
+        '<div class="hero-sub">Interactive packet-level visualization of FCFS, Round Robin, Strict Priority, and Weighted Priority scheduling on shared arrival traces.</div>'
+        '</div>'
+        '<span class="scope-badge">WiMAX-Inspired MAC-Level Model · No PHY / OFDMA Layer</span>'
+        '</div>'
     )
 
     # Initialize session defaults cleanly
@@ -684,28 +700,39 @@ def main() -> None:
     for k, v in DEFAULT_SETTINGS.items():
         st.session_state.setdefault(f"cfg_{k}", v)
 
-    # Initial quick-launch bar for one-click Reference Benchmark run
-    bar_c1, bar_c2 = st.columns([1.45, 2.55])
+    # Initial quick-launch bar for Reference Benchmark run with selectable queue size
+    st.session_state.setdefault("ref_queue_limit", 100)
+    bar_c1, bar_c2, bar_c3 = st.columns([1.35, 0.85, 1.80])
+    ref_queue_size = int(
+        bar_c2.number_input(
+            "Reference queue size (pkts/SS)",
+            min_value=1,
+            max_value=2000,
+            step=5,
+            key="ref_queue_limit",
+            help="Queue limit per subscriber (shared across Voice, Video, Data) used when running the Reference Benchmark.",
+        )
+    )
     run_ref_clicked = bar_c1.button(
-        "▶ Run Reference Benchmark (5/10/20 SS · Q=100 · 3s)",
+        f"▶ Run Reference Benchmark (5/10/20 SS · Q={ref_queue_size} · 3s)",
         type="primary",
         width="stretch",
         key="hero_reference_btn",
-        help="Runs Low (5 SS, 0.50), Moderate (10 SS, 1.00), and High (20 SS, 1.50) at 3.0 s, 10 Mbps, queue limit 100 packets/SS, seed 2026 with live animated replay.",
+        help="Runs Low (5 SS, 0.50), Moderate (10 SS, 1.00), and High (20 SS, 1.50) at 3.0 s, 10 Mbps, using the chosen queue size and seed 2026 with live 4-scheduler side-by-side animation.",
     )
     if run_ref_clicked:
-        st.session_state.cfg_queue_limit = 100
+        st.session_state.cfg_queue_limit = ref_queue_size
         st.session_state.cfg_duration_s = 3.0
         st.session_state.cfg_subscribers = 10
         st.session_state.cfg_capacity_mbps = 10.0
         st.session_state.cfg_seed = 2026
         st.session_state.traffic_levels = DEFAULT_LEVELS.copy()
-        bar_c2.success(
-            "Running Reference Benchmark live (5/10/20 SS · 0.50/1.00/1.50 · 3.0 s · Queue=100 · Seed=2026)..."
+        bar_c3.success(
+            f"Running Reference Benchmark live (5/10/20 SS · 0.50/1.00/1.50 · 3.0 s · Queue={ref_queue_size} · Seed=2026)..."
         )
     else:
-        bar_c2.info(
-            "Click **Run Reference Benchmark** to watch Low -> Moderate -> High execute live with animated packet replay and update the Scenario Summary Report."
+        bar_c3.info(
+            f"Pick a **Reference queue size** (currently **{ref_queue_size} pkts/SS**) and click **Run Reference Benchmark** to watch all 4 schedulers animate side-by-side."
         )
 
     with st.expander("⚙️ Simulation Setup & Traffic Levels", expanded=False):
@@ -742,10 +769,10 @@ def main() -> None:
         b1, b2, b3, _ = st.columns([1.2, 1.4, 1.3, 1.1])
         run_clicked = b1.button("▶ Run Custom Setup", type="primary", width="stretch")
         setup_ref_clicked = b2.button(
-            "🖥️ Reference Benchmark (Q=100)",
+            f"🖥️ Reference Benchmark (Q={ref_queue_size})",
             width="stretch",
             on_click=_apply_reference_preset,
-            help="Runs Low (5 SS, 0.50), Moderate (10 SS, 1.00), High (20 SS, 1.50) at 3.0s, 10 Mbps, queue limit 100, seed 2026.",
+            help=f"Runs Low (5 SS, 0.50), Moderate (10 SS, 1.00), High (20 SS, 1.50) at 3.0s, 10 Mbps, queue limit {ref_queue_size}, seed 2026.",
         )
         b3.button(
             "🔥 Overload Preset (Q=45)",
@@ -761,7 +788,7 @@ def main() -> None:
             "subscribers": 10,
             "duration_s": 3.0,
             "capacity_mbps": 10.0,
-            "queue_limit": 100,
+            "queue_limit": ref_queue_size,
             "seed": 2026,
         }
         execute_simulation_run(
@@ -771,9 +798,7 @@ def main() -> None:
             live_slot=live_slot,
             animate_replay=True,
         )
-        live_slot.success(
-            "Live Reference Benchmark complete! Inspect the auto-playing packet flow below and the full Scenario Summary Report."
-        )
+        st.session_state["anim_mode"] = "Compare All 4 Schedulers (Same Packet ID)"
     elif run_clicked:
         selected = levels.copy()
         selected["Traffic level"] = selected["Traffic level"].fillna("").astype(str).str.strip()
@@ -806,7 +831,6 @@ def main() -> None:
                 live_slot=live_slot,
                 animate_replay=True,
             )
-            live_slot.success("Live custom simulation complete!")
 
     # Auto-run default simulation once on startup so dashboard is immediately interactive
     if "simulation_run" not in st.session_state:
@@ -950,11 +974,14 @@ def main() -> None:
         if view_mode == "Single Scheduler (6-Stage Journey)":
             journey = journeys[(scenario, selected_scheduler)][int(chosen_pid)]
             payload = build_single_packet_payload(journey, selected_scheduler, scenario)
-            render_single_packet_animation(payload, height=880)
+            render_single_packet_animation(payload, height=960)
         else:
             sched_journeys = {name: journeys[(scenario, name)] for name in ALGORITHMS}
-            payload = build_comparison_payload(int(chosen_pid), sched_journeys, scenario)
-            render_comparison_animation(payload, height=780)
+            scen_summary_df = summary[summary["scenario"] == scenario]
+            payload = build_comparison_payload(
+                int(chosen_pid), sched_journeys, scenario, scenario_summary=scen_summary_df
+            )
+            render_comparison_animation(payload, height=900)
 
     # =========================================================================
     # SECTION 2: PERFORMANCE SUMMARY (BELOW ANIMATION)
@@ -1009,44 +1036,41 @@ def main() -> None:
                 alg_col = ALGORITHM_COLORS[alg_name]
 
                 with pct_cols[idx_alg]:
-                    st.markdown(
-                        f"""
-                        <div class="class-card" style="border-top:3px solid {alg_col};margin-bottom:10px;">
-                          <div class="class-card-hdr">
-                            <span style="color:#f8fafc;">{alg_name}</span>
-                            <span style="color:{alg_col};font-size:0.84rem;">{float(r['throughput_mbps']):.3f} Mbps</span>
-                          </div>
-                          <div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">
-                            <span>Delivered ({deliv_cnt:,}/{gen_cnt:,})</span>
-                            <span style="color:#34d399;font-weight:700;">{deliv_pct:.2f}%</span>
-                          </div>
-                          <div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">
-                            <div style="height:100%;width:{deliv_pct:.2f}%;background:#10b981;"></div>
-                          </div>
-                          <div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">
-                            <span>Overflow Loss ({drop_cnt:,}/{gen_cnt:,})</span>
-                            <span style="color:#f87171;font-weight:700;">{loss_pct:.2f}%</span>
-                          </div>
-                          <div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">
-                            <div style="height:100%;width:{min(100.0, loss_pct):.2f}%;background:#ef4444;"></div>
-                          </div>
-                          <div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">
-                            <span>End Backlog ({bklg_cnt:,}/{gen_cnt:,})</span>
-                            <span style="color:#fbbf24;font-weight:700;">{bklg_pct:.2f}%</span>
-                          </div>
-                          <div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">
-                            <div style="height:100%;width:{min(100.0, bklg_pct):.2f}%;background:#f59e0b;"></div>
-                          </div>
-                          <div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">
-                            <span>Link Utilization</span>
-                            <span style="color:#38bdf8;font-weight:700;">{util_pct:.2f}%</span>
-                          </div>
-                          <div style="height:6px;border-radius:999px;background:#1e293b;margin-top:3px;overflow:hidden;">
-                            <div style="height:100%;width:{util_pct:.2f}%;background:#38bdf8;"></div>
-                          </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
+                    st.html(
+                        f'<div class="class-card" style="border-top:3px solid {alg_col};margin-bottom:10px;">'
+                        f'<div class="class-card-hdr">'
+                        f'<span style="color:#f8fafc;">{alg_name}</span>'
+                        f'<span style="color:{alg_col};font-size:0.84rem;">{float(r["throughput_mbps"]):.3f} Mbps</span>'
+                        f'</div>'
+                        f'<div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">'
+                        f'<span>Delivered ({deliv_cnt:,}/{gen_cnt:,})</span>'
+                        f'<span style="color:#34d399;font-weight:700;">{deliv_pct:.2f}%</span>'
+                        f'</div>'
+                        f'<div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">'
+                        f'<div style="height:100%;width:{deliv_pct:.2f}%;background:#10b981;"></div>'
+                        f'</div>'
+                        f'<div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">'
+                        f'<span>Overflow Loss ({drop_cnt:,}/{gen_cnt:,})</span>'
+                        f'<span style="color:#f87171;font-weight:700;">{loss_pct:.2f}%</span>'
+                        f'</div>'
+                        f'<div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">'
+                        f'<div style="height:100%;width:{min(100.0, loss_pct):.2f}%;background:#ef4444;"></div>'
+                        f'</div>'
+                        f'<div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">'
+                        f'<span>End Backlog ({bklg_cnt:,}/{gen_cnt:,})</span>'
+                        f'<span style="color:#fbbf24;font-weight:700;">{bklg_pct:.2f}%</span>'
+                        f'</div>'
+                        f'<div style="height:6px;border-radius:999px;background:#1e293b;margin:3px 0 7px 0;overflow:hidden;">'
+                        f'<div style="height:100%;width:{min(100.0, bklg_pct):.2f}%;background:#f59e0b;"></div>'
+                        f'</div>'
+                        f'<div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;">'
+                        f'<span>Link Utilization</span>'
+                        f'<span style="color:#38bdf8;font-weight:700;">{util_pct:.2f}%</span>'
+                        f'</div>'
+                        f'<div style="height:6px;border-radius:999px;background:#1e293b;margin-top:3px;overflow:hidden;">'
+                        f'<div style="height:100%;width:{util_pct:.2f}%;background:#38bdf8;"></div>'
+                        f'</div>'
+                        f'</div>'
                     )
 
             comp_df = scen_sum[
@@ -1096,7 +1120,7 @@ def main() -> None:
                         "Class": kind.title(),
                         "Gen pkts": int(common["generated_packets"]),
                         "Gen bytes": int(common["generated_bytes"]),
-                        "FIFO tx B": tx_map.get("FIFO", 0),
+                        "FCFS tx B": tx_map.get("FCFS", 0),
                         "RR tx B": tx_map.get("Round Robin", 0),
                         "Strict tx B": tx_map.get("Strict Priority", 0),
                         "Weighted tx B": tx_map.get("Weighted Priority", 0),

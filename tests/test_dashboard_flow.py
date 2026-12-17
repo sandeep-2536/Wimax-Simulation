@@ -9,7 +9,7 @@ from wimax_mac.flow_inspector import (
     format_terminal_scenario_summary,
 )
 from wimax_mac.schedulers import (
-    FIFOScheduler,
+    FCFSScheduler,
     PriorityScheduler,
     RoundRobinScheduler,
     WeightedPriorityScheduler,
@@ -30,7 +30,7 @@ class DashboardFlowTests(unittest.TestCase):
         )
         self.trace = generate_trace(self.config)
         self.factories = {
-            "FIFO": FIFOScheduler,
+            "FCFS": FCFSScheduler,
             "Round Robin": RoundRobinScheduler,
             "Strict Priority": PriorityScheduler,
             "Weighted Priority": WeightedPriorityScheduler,
@@ -101,7 +101,7 @@ class DashboardFlowTests(unittest.TestCase):
         self.assertEqual(len(comp["lanes"]), 4)
         self.assertEqual(
             [lane["scheduler"] for lane in comp["lanes"]],
-            ["FIFO", "Round Robin", "Strict Priority", "Weighted Priority"],
+            ["FCFS", "Round Robin", "Strict Priority", "Weighted Priority"],
         )
 
     def test_terminal_scenario_summary_formatting(self):
@@ -127,7 +127,7 @@ class DashboardFlowTests(unittest.TestCase):
         self.assertIn("Scheduler comparison:", text)
         self.assertIn("Payload bytes (generated trace is shared; sent bytes vary by scheduler):", text)
         self.assertIn("Packet-transfer replay: High load / Weighted Priority", text)
-        self.assertIn("FIFO", text)
+        self.assertIn("FCFS", text)
         self.assertIn("Weighted Priority", text)
 
 

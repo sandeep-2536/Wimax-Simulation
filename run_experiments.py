@@ -6,9 +6,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from config import SimulationConfig
 from wimax_mac.simulation import generate_trace, run_simulation
-from wimax_mac.schedulers import FIFOScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
+from wimax_mac.schedulers import FCFSScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
 
-FACTORIES=[FIFOScheduler,RoundRobinScheduler,PriorityScheduler,WeightedPriorityScheduler]
+FACTORIES=[FCFSScheduler,RoundRobinScheduler,PriorityScheduler,WeightedPriorityScheduler]
 def execute(config, factories=FACTORIES, scenario="run"):
     trace=generate_trace(config); rows=[]; bundles=[]
     for factory in factories:

@@ -13,8 +13,8 @@ class BaseScheduler:
         sid, kind, packet = candidate
         return base_station.subscribers[sid].pop_packet(kind)
 
-class FIFOScheduler(BaseScheduler):
-    name = "FIFO"
+class FCFSScheduler(BaseScheduler):
+    name = "FCFS"
     def select(self, bs, bits):
         c = self.candidates(bs, bits)
         if not c: return None

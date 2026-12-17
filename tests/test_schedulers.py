@@ -1,17 +1,17 @@
 import unittest
 from wimax_mac.base_station import BaseStation
 from wimax_mac.packet import Packet
-from wimax_mac.schedulers import FIFOScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
+from wimax_mac.schedulers import FCFSScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
 
 def fill(bs, sid, kind, count=20, priority=1):
     for i in range(count):
         bs.add_packet(Packet(i + sid*1000, sid, kind, 1, float(i)/10000, priority, float(i)/10000))
 
 class SchedulerTests(unittest.TestCase):
-    def test_fifo_oldest_eligible_head(self):
+    def test_fcfs_oldest_eligible_head(self):
         bs=BaseStation(2,('voice','data'),100)
         bs.add_packet(Packet(1,0,'data',1,.1,1,.1));bs.add_packet(Packet(2,1,'voice',1,.05,3,.05))
-        self.assertEqual(FIFOScheduler().select(bs,8).packet_id,2)
+        self.assertEqual(FCFSScheduler().select(bs,8).packet_id,2)
 
     def test_round_robin_rotates_subscribers(self):
         bs=BaseStation(3,('data',),100)

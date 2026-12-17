@@ -558,7 +558,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
   </div>
 
   <div class="canvas-wrap">
-    <svg class="network-svg" viewBox="0 0 1120 375" xmlns="http://www.w3.org/2000/svg">
+    <svg class="network-svg" viewBox="0 0 1160 390" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="4" result="blur" />
@@ -579,7 +579,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
       <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
         <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(148,163,184,0.045)" stroke-width="1"/>
       </pattern>
-      <rect width="1120" height="375" fill="url(#grid)" rx="10" />
+      <rect width="1160" height="390" fill="url(#grid)" rx="10" />
 
       <!-- LINK 1: SS/Generator -> Subscriber Queue -->
       <path id="link-arrival" d="M 222 172 L 308 172" stroke="#334155" stroke-width="3" fill="none" marker-end="url(#arrowHead)" />
@@ -673,12 +673,13 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
       </g>
 
       <!-- OVERFLOW DROP DOCK -->
-      <g id="node-drop" transform="translate(312, 312)">
-        <rect id="box-drop" width="242" height="46" rx="10" fill="#0b1222" stroke="rgba(239,68,68,0.25)" stroke-width="1.3" />
-        <circle cx="22" cy="23" r="8" fill="rgba(239,68,68,0.18)" stroke="#ef4444" stroke-width="1.4" />
-        <path d="M19 20 L25 26 M25 20 L19 26" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" />
-        <text x="38" y="20" fill="#fca5a5" font-size="11" font-weight="700">OVERFLOW DROP GATE</text>
-        <text id="svg-drop-sub" x="38" y="35" fill="#94a3b8" font-size="10">Buffer admission check</text>
+      <g id="node-drop" transform="translate(312, 314)">
+        <rect id="box-drop" width="242" height="58" rx="10" fill="#0b1222" stroke="rgba(239,68,68,0.25)" stroke-width="1.3" />
+        <circle cx="20" cy="24" r="8" fill="rgba(239,68,68,0.18)" stroke="#ef4444" stroke-width="1.4" />
+        <path d="M17 21 L23 27 M23 21 L17 27" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" />
+        <text x="34" y="22" fill="#fca5a5" font-size="10.5" font-weight="700">OVERFLOW DROP</text>
+        <text id="svg-drop-sub" x="34" y="38" fill="#94a3b8" font-size="9.5">Buffer admission check</text>
+        <rect x="164" y="11" width="70" height="36" rx="8" fill="rgba(15,23,42,0.7)" stroke="rgba(239,68,68,0.28)" stroke-dasharray="3 3" />
       </g>
 
       <!-- NODE 3: MAC SCHEDULER -->
@@ -687,7 +688,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
         <text x="644" y="65" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">MAC SCHEDULER</text>
         <!-- Algorithm Pill -->
         <rect id="svg-algo-bg" x="644" y="76" width="162" height="28" rx="8" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.4)" />
-        <text id="svg-algo-name" x="725" y="94" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">FIFO</text>
+        <text id="svg-algo-name" x="725" y="94" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">FCFS</text>
 
         <!-- Scheduler Core Icon -->
         <circle id="svg-sched-ring" cx="725" cy="144" r="24" fill="#091122" stroke="#38bdf8" stroke-width="2" />
@@ -704,7 +705,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
 
       <!-- NODE 4: BASE STATION & FRAME TRANSMISSION -->
       <g id="node-bs">
-        <rect id="box-bs" x="896" y="42" width="206" height="240" rx="14" fill="#0d182f" stroke="rgba(148,163,184,0.22)" stroke-width="1.5" />
+        <rect id="box-bs" x="896" y="42" width="252" height="248" rx="14" fill="#0d182f" stroke="rgba(148,163,184,0.22)" stroke-width="1.5" />
         <text x="910" y="65" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">BASE STATION (BS)</text>
         <!-- BS Tower Icon -->
         <g transform="translate(910, 76)">
@@ -716,27 +717,30 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
         <text id="svg-link-rate" x="952" y="106" fill="#64748b" font-size="10">10.0 Mbps shared link</text>
 
         <!-- MAC Frame Capacity Bar -->
-        <rect x="910" y="122" width="178" height="58" rx="9" fill="#091122" stroke="rgba(148,163,184,0.16)" />
+        <rect x="910" y="122" width="224" height="58" rx="9" fill="#091122" stroke="rgba(148,163,184,0.16)" />
         <text id="svg-frame-hdr" x="920" y="139" fill="#cbd5e1" font-size="10.5" font-weight="700">MAC Frame: —</text>
-        <rect x="920" y="148" width="158" height="10" rx="5" fill="#1e293b" />
+        <rect x="920" y="148" width="204" height="10" rx="5" fill="#1e293b" />
         <rect id="svg-frame-before" x="920" y="148" width="0" height="10" rx="5" fill="#475569" />
         <rect id="svg-frame-pkt" x="920" y="148" width="0" height="10" rx="5" fill="#10b981" />
         <text id="svg-frame-bits" x="920" y="172" fill="#94a3b8" font-size="9.5">0 / 50,000 bits</text>
 
         <!-- Final Transmission Output Result Box -->
-        <rect id="box-result" x="910" y="194" width="178" height="72" rx="10" fill="#091122" stroke="rgba(148,163,184,0.22)" stroke-width="1.4" />
-        <text x="922" y="213" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.06em">TRANSMISSION RESULT</text>
-        <text id="svg-result-title" x="922" y="234" fill="#f8fafc" font-size="13" font-weight="700">Pending...</text>
-        <text id="svg-result-sub" x="922" y="252" fill="#94a3b8" font-size="10.5">Awaiting stage progression</text>
+        <rect id="box-result" x="910" y="192" width="224" height="84" rx="10" fill="#091122" stroke="rgba(148,163,184,0.22)" stroke-width="1.4" />
+        <text x="922" y="211" fill="#94a3b8" font-size="9.5" font-weight="700" letter-spacing="0.06em">TRANSMISSION RESULT</text>
+        <text id="svg-result-title" x="922" y="233" fill="#f8fafc" font-size="12.5" font-weight="700">Pending...</text>
+        <text id="svg-result-sub" x="922" y="252" fill="#94a3b8" font-size="9.5">Awaiting stage</text>
+        <!-- Dedicated Packet Landing Slot on Right (Zero Text Overlap) -->
+        <rect x="1046" y="214" width="80" height="50" rx="9" fill="rgba(15,23,42,0.65)" stroke="rgba(16,185,129,0.28)" stroke-dasharray="3 3" />
       </g>
 
       <!-- BACKLOG INDICATOR DOCK (below MAC Scheduler) -->
-      <g id="node-backlog" transform="translate(630, 312)">
-        <rect id="box-backlog" width="190" height="46" rx="10" fill="#0b1222" stroke="rgba(245,158,11,0.25)" stroke-width="1.3" />
-        <circle cx="22" cy="23" r="8" fill="rgba(245,158,11,0.18)" stroke="#f59e0b" stroke-width="1.4" />
-        <path d="M22 18 L22 23 L26 25" stroke="#f59e0b" stroke-width="1.7" fill="none" stroke-linecap="round" />
-        <text x="38" y="20" fill="#fcd34d" font-size="11" font-weight="700">END-OF-RUN BACKLOG</text>
-        <text id="svg-backlog-sub" x="38" y="35" fill="#94a3b8" font-size="10">Admitted, queued at end</text>
+      <g id="node-backlog" transform="translate(612, 314)">
+        <rect id="box-backlog" width="234" height="58" rx="10" fill="#0b1222" stroke="rgba(245,158,11,0.25)" stroke-width="1.3" />
+        <circle cx="20" cy="24" r="8" fill="rgba(245,158,11,0.18)" stroke="#f59e0b" stroke-width="1.4" />
+        <path d="M20 19 L20 24 L24 26" stroke="#f59e0b" stroke-width="1.7" fill="none" stroke-linecap="round" />
+        <text x="34" y="22" fill="#fcd34d" font-size="10.5" font-weight="700">END BACKLOG</text>
+        <text id="svg-backlog-sub" x="34" y="38" fill="#94a3b8" font-size="9.5">Admitted, queued at end</text>
+        <rect x="156" y="11" width="70" height="36" rx="8" fill="rgba(15,23,42,0.7)" stroke="rgba(245,158,11,0.28)" stroke-dasharray="3 3" />
       </g>
 
       <!-- ANIMATED PACKET TOKEN -->
@@ -831,23 +835,23 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
     if (stage === 1) return {{ x: 140, y: genY[kind] }};
     if (stage === 2) return {{ x: 268, y: 172 }};
     if (stage === 3) {{
-      if (outcome === "Overflow drop") return {{ x: 432, y: 335 }};
+      if (outcome === "Overflow drop") return {{ x: 511, y: 344 }};
       return {{ x: 458, y: classY[kind] }};
     }}
     if (stage === 4) {{
-      if (outcome === "Overflow drop") return {{ x: 432, y: 335 }};
+      if (outcome === "Overflow drop") return {{ x: 511, y: 344 }};
       if (outcome === "Backlog at end") return {{ x: 458, y: classY[kind] }};
       return {{ x: 725, y: 144 }};
     }}
     if (stage === 5) {{
-      if (outcome === "Overflow drop") return {{ x: 432, y: 335 }};
+      if (outcome === "Overflow drop") return {{ x: 511, y: 344 }};
       if (outcome === "Backlog at end") return {{ x: 458, y: classY[kind] }};
-      return {{ x: 965, y: 155 }};
+      return {{ x: 858, y: 172 }};
     }}
     // Stage 6
-    if (outcome === "Overflow drop") return {{ x: 432, y: 335 }};
-    if (outcome === "Backlog at end") return {{ x: 725, y: 335 }};
-    return {{ x: 998, y: 235 }};
+    if (outcome === "Overflow drop") return {{ x: 511, y: 344 }};
+    if (outcome === "Backlog at end") return {{ x: 803, y: 344 }};
+    return {{ x: 1086, y: 242 }};
   }}
 
   function easeInOutCubic(t) {{
@@ -1080,8 +1084,8 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
     const fPkt = document.getElementById("svg-frame-pkt");
     const fBits = document.getElementById("svg-frame-bits");
     if (outcome === "Transmitted" && stage >= 5) {{
-      const wBefore = 158 * Math.min(1, DATA.frame_used_bits_before / fCap);
-      const wPkt = 158 * Math.min(1 - Math.min(1, DATA.frame_used_bits_before / fCap), DATA.size_bits / fCap);
+      const wBefore = 204 * Math.min(1, DATA.frame_used_bits_before / fCap);
+      const wPkt = 204 * Math.min(1 - Math.min(1, DATA.frame_used_bits_before / fCap), DATA.size_bits / fCap);
       fHdr.textContent = `MAC Frame #${{DATA.frame}}`;
       fBefore.setAttribute("width", wBefore.toFixed(1));
       fPkt.setAttribute("x", (920 + wBefore).toFixed(1));
@@ -1117,17 +1121,17 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
       resBox.setAttribute("stroke", "#10b981");
       resTitle.textContent = "TRANSMITTED";
       resTitle.setAttribute("fill", "#34d399");
-      resSub.textContent = `t=${{DATA.tx_end_s.toFixed(4)}}s · delay ${{DATA.delay_ms.toFixed(2)}} ms`;
+      resSub.textContent = `${{DATA.tx_end_s.toFixed(4)}}s · ${{DATA.delay_ms.toFixed(1)}}ms`;
     }} else if (outcome === "Overflow drop") {{
       resBox.setAttribute("stroke", "#ef4444");
-      resTitle.textContent = "OVERFLOW DROP";
+      resTitle.textContent = "DROPPED";
       resTitle.setAttribute("fill", "#f87171");
-      resSub.textContent = "Rejected at SS queue";
+      resSub.textContent = "Queue overflow";
     }} else {{
       resBox.setAttribute("stroke", "#f59e0b");
-      resTitle.textContent = "BACKLOG AT END";
+      resTitle.textContent = "BACKLOG";
       resTitle.setAttribute("fill", "#fbbf24");
-      resSub.textContent = "Still queued when sim ended";
+      resSub.textContent = "Queued at end";
     }}
 
     // Node & link highlights
@@ -1168,7 +1172,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
 
     const target = getStageWaypoint(stage);
     if (animate) {{
-      animateTokenTo(target, Math.round(520 / speed));
+      animateTokenTo(target, Math.round(700 / speed));
     }} else {{
       currentPos = {{ ...target }};
       pktToken.setAttribute("transform", `translate(${{target.x}}, ${{target.y}})`);
@@ -1217,7 +1221,7 @@ def render_single_packet_animation(payload: Dict[str, Any], height: int = 910, a
       }}
       return;
     }}
-    const delay = Math.round(1350 / speed);
+    const delay = Math.round(1750 / speed);
     autoTimer = setTimeout(() => {{
       if (!playing) return;
       if (currentStage < 6) {{
@@ -1357,7 +1361,7 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
   </div>
 
   <div class="canvas-wrap">
-    <svg class="network-svg" id="cmp-svg" viewBox="0 0 1120 355" xmlns="http://www.w3.org/2000/svg">
+    <svg class="network-svg" id="cmp-svg" viewBox="0 0 1120 382" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <filter id="cmpGlow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -1365,11 +1369,11 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
         </filter>
       </defs>
       <!-- Column Headers -->
-      <text x="155" y="24" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">SUBSCRIBER / GENERATOR</text>
-      <text x="415" y="24" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">SUBSCRIBER QUEUE</text>
-      <text x="650" y="24" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">MAC SCHEDULER</text>
-      <text x="900" y="24" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">BASE STATION (BS)</text>
-      <text x="1085" y="24" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">RESULT</text>
+      <text x="210" y="22" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">TRAFFIC GEN</text>
+      <text x="415" y="22" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">SUBSCRIBER QUEUE</text>
+      <text x="650" y="22" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">MAC SCHEDULER</text>
+      <text x="900" y="22" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">BASE STATION (BS)</text>
+      <text x="1088" y="22" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.08em">OUTCOME</text>
       <g id="cmp-lanes"></g>
     </svg>
   </div>
@@ -1382,7 +1386,7 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
 <script>
 (function() {{
   const DATA = {data_json};
-  const laneYs = [66, 146, 226, 306];
+  const laneYs = [68, 152, 236, 320];
   let stage = 1;
   let playing = false;
   let looping = false;
@@ -1414,42 +1418,48 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
       const y = laneYs[idx];
       const st = outcomeStyle(lane.outcome);
 
-      // SVG lane backdrop
+      // SVG lane backdrop: static node labels sit in upper band (y - 16), animated token travels along lower track (y + 18)
       const row = document.createElementNS("http://www.w3.org/2000/svg", "g");
       row.innerHTML = `
-        <rect x="16" y="${{y - 28}}" width="1088" height="62" rx="12" fill="#0c162b" stroke="rgba(148,163,184,0.16)" />
-        <rect x="16" y="${{y - 28}}" width="6" height="62" rx="3" fill="${{lane.scheduler_color}}" />
-        <text x="34" y="${{y - 4}}" fill="#f8fafc" font-size="13" font-weight="700">${{lane.scheduler}}</text>
-        <text x="34" y="${{y + 13}}" fill="#94a3b8" font-size="10">${{DATA.subscriber_label}} · ${{DATA.traffic_label}}</text>
+        <rect x="16" y="${{y - 34}}" width="1088" height="72" rx="12" fill="#0c162b" stroke="rgba(148,163,184,0.16)" />
+        <rect x="16" y="${{y - 34}}" width="6" height="72" rx="3" fill="${{lane.scheduler_color}}" />
+        <text x="34" y="${{y - 6}}" fill="#f8fafc" font-size="13" font-weight="700">${{lane.scheduler}}</text>
+        <text x="34" y="${{y + 12}}" fill="#94a3b8" font-size="10">${{DATA.subscriber_label}} · ${{DATA.traffic_label}}</text>
 
-        <line x1="210" y1="${{y + 3}}" x2="900" y2="${{y + 3}}" stroke="#26344f" stroke-width="3" stroke-dasharray="5 5" />
+        <line x1="210" y1="${{y + 18}}" x2="900" y2="${{y + 18}}" stroke="#26344f" stroke-width="3" stroke-dasharray="5 5" />
 
-        <circle cx="210" cy="${{y + 3}}" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" />
-        <text x="210" y="${{y + 23}}" text-anchor="middle" fill="#64748b" font-size="9">GEN</text>
+        <rect x="176" y="${{y - 24}}" width="68" height="22" rx="6" fill="#091122" stroke="rgba(56,189,248,0.35)" />
+        <text x="210" y="${{y - 9}}" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-weight="700">GEN</text>
 
-        <rect x="370" y="${{y - 13}}" width="90" height="32" rx="7" fill="#091122" stroke="rgba(148,163,184,0.28)" />
-        <text x="415" y="${{y + 6}}" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="600">SS Q: ${{lane.ss_queue_after}}/${{lane.queue_limit}}</text>
+        <rect x="366" y="${{y - 24}}" width="98" height="22" rx="6" fill="#091122" stroke="rgba(148,163,184,0.28)" />
+        <text x="415" y="${{y - 9}}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="600">SS Q: ${{lane.ss_queue_after}}/${{lane.queue_limit}}</text>
 
-        <rect x="595" y="${{y - 13}}" width="110" height="32" rx="7" fill="#091122" stroke="${{lane.scheduler_color}}77" />
-        <text x="650" y="${{y + 6}}" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">${{lane.scheduler}}</text>
+        <rect x="595" y="${{y - 24}}" width="110" height="22" rx="6" fill="#091122" stroke="${{lane.scheduler_color}}77" />
+        <text x="650" y="${{y - 9}}" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700">${{lane.scheduler}}</text>
 
-        <rect x="860" y="${{y - 13}}" width="80" height="32" rx="7" fill="#091122" stroke="rgba(16,185,129,0.35)" />
-        <text x="900" y="${{y + 6}}" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">BS</text>
+        <rect x="860" y="${{y - 24}}" width="80" height="22" rx="6" fill="#091122" stroke="rgba(16,185,129,0.35)" />
+        <text x="900" y="${{y - 9}}" text-anchor="middle" fill="#6ee7b7" font-size="9.5" font-weight="700">BS</text>
 
         <text id="cmp-res-${{idx}}" x="1086" y="${{y + 6}}" text-anchor="end" fill="${{st.color}}" font-size="11.5" font-weight="700">Pending</text>
 
-        <g id="cmp-tok-${{idx}}" transform="translate(210, ${{y + 3}})" filter="url(#cmpGlow)">
-          <rect x="-24" y="-12" width="48" height="24" rx="8" fill="#0f172a" stroke="${{DATA.traffic_color}}" stroke-width="2.2" />
-          <circle cx="-13" cy="0" r="4" fill="${{DATA.traffic_color}}" />
-          <text x="-5" y="3.5" fill="#ffffff" font-size="9.5" font-weight="700">#${{DATA.packet_id}}</text>
+        <g id="cmp-tok-${{idx}}" transform="translate(210, ${{y + 18}})" filter="url(#cmpGlow)">
+          <rect x="-26" y="-11" width="52" height="22" rx="7" fill="#0f172a" stroke="${{DATA.traffic_color}}" stroke-width="2.2" />
+          <circle cx="-15" cy="0" r="3.8" fill="${{DATA.traffic_color}}" />
+          <text x="-7" y="3.5" fill="#ffffff" font-size="9.5" font-weight="700">#${{DATA.packet_id}}</text>
         </g>
       `;
       lanesG.appendChild(row);
 
-      // Detail Card below
+      // Detail Card below (includes both packet outcome and scenario-level scheduler metrics)
       const frameStr = lane.frame !== null ? `Frame #${{lane.frame}}` : "N/A";
       const txStr = lane.tx_end_s !== null ? `${{lane.tx_end_s.toFixed(4)}} s` : "N/A";
       const delayStr = lane.delay_ms !== null ? `${{lane.delay_ms.toFixed(2)}} ms` : "N/A";
+      const sm = lane.scenario_metrics;
+      const metricsHtml = sm ? `
+          <div class="lane-row"><span>Scenario Throughput</span><span style="color:${{lane.scheduler_color}};">${{sm.throughput_mbps.toFixed(3)}} Mbps</span></div>
+          <div class="lane-row"><span>Scenario Avg Delay</span><span>${{sm.average_delay_ms.toFixed(2)}} ms</span></div>
+          <div class="lane-row"><span>Scenario Loss / Fair</span><span>${{sm.packet_loss_percent.toFixed(2)}}% · ${{sm.jain_fairness.toFixed(3)}}</span></div>
+      ` : "";
       cardsEl.innerHTML += `
         <div class="lane-card" style="border-top: 3px solid ${{lane.scheduler_color}};">
           <div class="lane-card-title">
@@ -1460,6 +1470,7 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
           <div class="lane-row"><span>TX completion</span><span>${{txStr}}</span></div>
           <div class="lane-row"><span>Packet delay</span><span>${{delayStr}}</span></div>
           <div class="lane-row"><span>Queue info</span><span>${{lane.queue_info}}</span></div>
+          ${{metricsHtml}}
           <div class="lane-decision"><strong>Decision:</strong> ${{lane.decision}}</div>
         </div>
       `;
@@ -1519,12 +1530,12 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
     if (!animate) {{
       DATA.lanes.forEach((_, idx) => {{
         currentXs[idx] = targets[idx];
-        document.getElementById(`cmp-tok-${{idx}}`).setAttribute("transform", `translate(${{targets[idx]}}, ${{laneYs[idx] + 3}})`);
+        document.getElementById(`cmp-tok-${{idx}}`).setAttribute("transform", `translate(${{targets[idx]}}, ${{laneYs[idx] + 18}})`);
       }});
       return;
     }}
     if (raf) cancelAnimationFrame(raf);
-    const dur = Math.round(480 / speed);
+    const dur = Math.round(650 / speed);
     const t0 = performance.now();
     function tick(now) {{
       const t = Math.min(1, (now - t0) / dur);
@@ -1532,7 +1543,7 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
       DATA.lanes.forEach((_, idx) => {{
         const nx = starts[idx] + (targets[idx] - starts[idx]) * e;
         currentXs[idx] = nx;
-        document.getElementById(`cmp-tok-${{idx}}`).setAttribute("transform", `translate(${{nx.toFixed(1)}}, ${{laneYs[idx] + 3}})`);
+        document.getElementById(`cmp-tok-${{idx}}`).setAttribute("transform", `translate(${{nx.toFixed(1)}}, ${{laneYs[idx] + 18}})`);
       }});
       if (t < 1) raf = requestAnimationFrame(tick);
     }}
@@ -1568,7 +1579,7 @@ def render_comparison_animation(payload: Dict[str, Any], height: int = 860, auto
       }} else if (looping) {{
         tickNext();
       }} else stopPlay();
-    }}, Math.round(1250 / speed));
+    }}, Math.round(1700 / speed));
   }}
 
   btnLoop.addEventListener("click", () => {{

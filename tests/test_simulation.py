@@ -1,6 +1,6 @@
 import unittest
 from config import SimulationConfig
-from wimax_mac.schedulers import FIFOScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
+from wimax_mac.schedulers import FCFSScheduler, RoundRobinScheduler, PriorityScheduler, WeightedPriorityScheduler
 from wimax_mac.simulation import run_simulation, generate_trace
 from wimax_mac.packet import Packet
 from wimax_mac.metrics import jain_fairness
@@ -17,7 +17,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_all_schedulers_run(self):
         cfg = SimulationConfig(num_subscribers=3, duration_s=0.5, seed=123)
-        for scheduler in (FIFOScheduler(), RoundRobinScheduler(), PriorityScheduler(), WeightedPriorityScheduler()):
+        for scheduler in (FCFSScheduler(), RoundRobinScheduler(), PriorityScheduler(), WeightedPriorityScheduler()):
             result, _ = run_simulation(cfg, scheduler)
             self.assertGreater(result["generated_packets"], 0)
             self.assertGreaterEqual(result["delivered_packets"], 0)
@@ -30,7 +30,7 @@ class SimulationTests(unittest.TestCase):
         cfg = SimulationConfig(num_subscribers=2, duration_s=.2, seed=44)
         trace = generate_trace(cfg)
         self.assertEqual(trace, generate_trace(cfg))
-        a, _ = run_simulation(cfg, FIFOScheduler(), trace)
+        a, _ = run_simulation(cfg, FCFSScheduler(), trace)
         b, _ = run_simulation(cfg, RoundRobinScheduler(), trace)
         self.assertEqual(a['generated_packets'], b['generated_packets'])
 

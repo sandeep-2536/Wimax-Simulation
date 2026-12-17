@@ -9,7 +9,7 @@ import pandas as pd
 
 
 SCHEDULER_ACCENTS = {
-    "FIFO": "#38bdf8",
+    "FCFS": "#38bdf8",
     "Round Robin": "#f59e0b",
     "Strict Priority": "#10b981",
     "Weighted Priority": "#a855f7",
@@ -686,8 +686,20 @@ def build_comparison_payload(
     packet_id: int,
     journeys_by_scheduler: Dict[str, Dict[int, Dict[str, Any]]],
     scenario: str,
+    scenario_summary: pd.DataFrame | None = None,
 ) -> Dict[str, Any]:
     """Assemble a 4-scheduler synchronized comparison payload for the same packet_id."""
+    metrics_by_alg: Dict[str, Dict[str, Any]] = {}
+    if scenario_summary is not None and not scenario_summary.empty:
+        for _, row in scenario_summary.iterrows():
+            metrics_by_alg[str(row["algorithm"])] = {
+                "throughput_mbps": float(row["throughput_mbps"]),
+                "average_delay_ms": float(row["average_delay_ms"]),
+                "packet_loss_percent": float(row["packet_loss_percent"]),
+                "jain_fairness": float(row["jain_fairness"]),
+                "delivered_bytes": int(row["delivered_bytes"]),
+            }
+
     lanes = []
     common = None
     for sched_name, journeys in journeys_by_scheduler.items():
@@ -725,6 +737,7 @@ def build_comparison_payload(
                 "ss_queue_before": j["ss_queue_before_arrival"],
                 "ss_queue_after": j["ss_queue_after_arrival"],
                 "queue_limit": j["queue_limit"],
+                "scenario_metrics": metrics_by_alg.get(sched_name),
             }
         )
 
@@ -796,7 +809,7 @@ def format_terminal_scenario_summary(
     replay_scheduler: str = "Weighted Priority",
 ) -> str:
     """Format a scenario's results in the exact terminal summary layout."""
-    alg_order = ["FIFO", "Round Robin", "Strict Priority", "Weighted Priority"]
+    alg_order = ["FCFS", "Round Robin", "Strict Priority", "Weighted Priority"]
     first = scen_summary.iloc[0]
     users = int(first["subscribers"])
     intensity = float(first["traffic_intensity"])
@@ -857,7 +870,7 @@ def format_terminal_scenario_summary(
         )
     lines.extend(
         _ascii_table(
-            ["Class", "Gen pkts", "Gen bytes", "FIFO tx B", "RR tx B", "Strict tx B", "Weighted tx B"],
+            ["Class", "Gen pkts", "Gen bytes", "FCFS tx B", "RR tx B", "Strict tx B", "Weighted tx B"],
             payload_rows,
             [8, 9, 12, 11, 10, 12, 14],
         )

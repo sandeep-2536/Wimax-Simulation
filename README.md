@@ -2,15 +2,15 @@
 
 ## What this project is
 
-This is a Python simulation of one WiMAX-inspired base station serving multiple subscriber stations. Run it from the terminal for preset or manually configured experiments, or open the local Streamlit dashboard to configure traffic levels and inspect packet flow visually. Each subscriber generates voice, video, and data packets. The base station admits packets to finite queues and selects eligible packets for transmission during fixed MAC frames.
+This is an educational Python simulation of a WiMAX-inspired base station serving multiple subscriber stations at the **MAC layer**. You can run it from the terminal for preset or manually configured experiments, or launch the local Streamlit dashboard to watch real packet flows animate across the network and compare scheduler outputs.
 
-The project compares FIFO, Round Robin, Strict Priority, and Weighted Priority using the same generated packet trace for each comparison. It measures delivered throughput, packet delay, queue overflow loss, remaining backlog, and subscriber fairness. It is an educational **MAC-level model**, not a complete WiMAX implementation; it does not simulate the PHY/OFDMA radio waveform or claim IEEE 802.16 compliance.
+Each subscriber station generates **Voice**, **Video**, and **Data** packets using seeded Poisson arrival processes. The base station admits arriving packets into finite per-subscriber buffers (shared across the three traffic classes) and selects eligible head-of-line packets for transmission within fixed **5 ms MAC frames**.
 
-The current project work is scoped through Week 4: a configured simulation model, repeatable scenarios, collected data, graphs, and an initial report.
+The project compares **FCFS**, **Round Robin**, **Strict Priority**, and **Weighted Priority** using the exact same generated packet trace within each scenario, measuring delivered throughput, packet delay, queue-overflow packet loss, end-of-run backlog, link utilization, and subscriber fairness. It is an educational **MAC-level model** and does **not** simulate the PHY/OFDMA radio waveform or claim IEEE 802.16 compliance.
 
 ## Windows setup
 
-Open PowerShell in the project folder. The dashboard runs locally on your computer and is opened in your browser.
+Open PowerShell in the project folder (`d:\WMN project\WiMAX_MAC_Simulation`).
 
 ### Create the virtual environment
 
@@ -28,9 +28,9 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The requirements include NumPy, pandas, Matplotlib, Streamlit, and Plotly.
+Core dependencies in `requirements.txt`: `numpy`, `pandas`, `matplotlib`, `streamlit`, and `plotly`.
 
-If PowerShell activation is unavailable, call the environment's Python directly:
+If PowerShell script execution is restricted, run Python from `venv` directly:
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -38,152 +38,155 @@ If PowerShell activation is unavailable, call the environment's Python directly:
 
 ## Run the simulation
 
-### Local visual dashboard
+### Local interactive Streamlit dashboard
 
 ```powershell
 .\venv\Scripts\python.exe -m streamlit run .\app.py
 ```
 
-This command uses the project virtual environment, where Streamlit is installed. If you have activated `venv`, `python -m streamlit run .\app.py` works too. Streamlit prints a local address, usually `http://localhost:8501`, and opens the dashboard in your browser. Edit or add traffic levels and intensity multipliers, then select **Run comparison**. The dashboard always compares all four schedulers using the same packet arrivals for each level. The compact charts show throughput, delay, loss, and fairness side by side; the table includes packet counts, bytes sent, offered load, delay, loss, and backlog. Expand **Advanced settings** only when you need to change users, run duration, link capacity, queue size, or random seed. Each run saves the comparison CSV, a standalone interactive graph, configuration, and complete per-scheduler packet-flow CSVs under `results/streamlit/<run-id>/`.
+If `venv` is already activated, `python -m streamlit run .\app.py` works as well. Streamlit starts a local server (typically `http://localhost:8501`) and opens the dark-themed **WiMAX MAC Scheduling & Packet Flow Lab**.
 
-The **Voice, video, and data** section charts delivered throughput by class and scheduler and lists generated/sent bytes, drops, and backlog. In **Packet flow replay**, choose a traffic level and packet from its generated trace. Use Plotly's **Play** control to animate that same packet across all schedulers: it travels to the base station if sent, stops at a drop, or remains queued. A table shows each scheduler's outcome and decision. Download the selected traffic level's packet outcomes for all four schedulers as CSV.
+#### Dashboard configuration & presets
 
-The app uses the same MAC simulation engine as the terminal commands below. Each web run saves an interactive comparison graph, scheduler and traffic-class CSV summaries, configuration, and full packet-flow CSVs locally. The graph and packet-flow tables can also be downloaded from the page.
+- **Initial auto-run**: On startup, the dashboard runs three scenarios using the project defaults (`duration = 3.0 s`, `link capacity = 10.0 Mbps`, `queue limit = 210 packets/SS`, `seed = 2026`):
+  - **Low load**: `5` subscribers, `0.50x` intensity
+  - **Moderate load**: `10` subscribers, `1.00x` intensity
+  - **High load**: `20` subscribers, `1.50x` intensity
+- **▶ Run Reference Benchmark (`5/10/20 SS · Q=<size> · 3s`)**: Located right below the header alongside a **Reference queue size (pkts/SS)** input (default `100`). Executes the three-load benchmark using your chosen queue limit (`duration = 3.0 s`, `seed = 2026`), streams a live 4-scheduler side-by-side packet animation with real calculated metrics as each load runs, and switches the visualizer to **Compare All 4 Schedulers**.
+- **⚙️ Simulation Setup & Traffic Levels** (expandable panel):
+  - Edit or add rows in the traffic-levels table (`Traffic level`, `Subscribers`, `Intensity`, `Run`).
+  - Adjust **Default SS (new rows)**, **Duration (seconds)**, **Link capacity (Mbps)**, **Queue / SS (packets)**, and **Random seed**.
+  - Quick buttons: **▶ Run Custom Setup**, **🖥️ Reference Benchmark (Q=100)**, and **🔥 Overload Preset (Q=45)** (sets `queue_limit = 45` to produce heavy overflow drops).
 
-### Preset three-scenario comparison
+#### Interactive WiMAX Packet-Flow Visualizer
+
+Switch seamlessly between packets, traffic levels, and schedulers without rerunning the simulation:
+
+- **Single Scheduler (6-Stage Journey)**: Animates an individual recorded packet across the MAC pipeline (`SUBSCRIBER STATION` → `TRAFFIC GENERATOR` → `PACKET ARRIVAL` → `SUBSCRIBER QUEUE` [Voice/Video/Data sub-queues] → `MAC SCHEDULER` → `FRAME TRANSMISSION` → `TRANSMISSION RESULT`):
+  - **Transmitted**: Travels to the Base Station (`BS`), updates the MAC frame bit-usage bar, and highlights green with completion time and delay.
+  - **Overflow drop**: Diverts into the red **Overflow Drop** dock at queue admission (`queue overflow`) and never enters scheduling/transmission (`N/A` for frame, TX time, and delay).
+  - **Backlog at end**: Remains queued in its subscriber buffer (`amber`) when simulation time expires (`N/A` for TX fields, distinct from packet loss).
+  - Includes a dynamic **Stage Explanation** ("What is happening?"), a 12-row **Live Packet Info** table, and a **Packet Event Timeline** distinguishing `Measured` log events from `Conceptual` visualization stages.
+- **Compare All 4 Schedulers (Same Packet ID)**: Animates the exact same generated packet ID simultaneously across `FCFS`, `Round Robin`, `Strict Priority`, and `Weighted Priority` lanes, showing per-scheduler outcomes, delays, queue info, recorded decisions, and scenario metrics.
+- **Controls**:
+  - Browser-side playback: `Prev`, `Play`/`Pause`, `Next`, `Reset`, `Loop`, speed (`0.5x`, `1x`, `2x`), and clickable Stage `1`–`6` pills.
+  - Packet selection: **Filter packets** (`All packets`, `Transmitted`, `Overflow drop`, `Backlog at end`, `Voice`, `Video`, `Data`, `Different outcomes across schedulers`), one-click sample buttons, **Select packet** dropdown, and **Browse trace position** slider (chronological index `0` to `N - 1` to scrub from light early traffic to late-run congestion).
+
+#### Summary, charts & exports
+
+- **Performance Summary**: 8 KPI cards (`Generated Packets`, `Transmitted Packets`, `Dropped Packets (Overflow)`, `Remaining Backlog`, `Average Packet Delay`, `Delivered Throughput`, `Packet Loss`, `Jain's Fairness Index`) plus Voice, Video, and Data breakdown cards.
+- **Scheduler Comparison & Class Analytics** tabs:
+  - **📊 Scenario Summary & Percentages**: Per-scheduler visual percentage bars (`Delivered %`, `Overflow Loss %`, `End Backlog %`, `Link Utilization %`), comparison metrics, shared-trace payload byte tables, and an optional collapsed raw terminal text view.
+  - **📈 Metric Charts**: Grouped Plotly charts for throughput (with capacity line), delay, packet loss, and Jain fairness.
+  - **📶 Voice, Video & Data**: Per-class delivered throughput chart and byte/packet/delay table.
+  - **📋 Full Table** & **💾 Exports & Artifacts**: Complete metrics table and downloads (`comparison.html`, `packet_flow_all.csv`, `scheduler_comparison.csv`, `<scenario>_packet_flow.csv`). Every run saves outputs under `results/streamlit/<run-id>/`.
+
+### Preset three-scenario comparison (terminal)
 
 ```powershell
-python .\main.py
+.\venv\Scripts\python.exe .\main.py
 ```
 
-This runs low, moderate, and high load cases. Each case compares all four schedulers on a shared packet-arrival trace. The terminal prints summary tables, byte totals by traffic class, packet-flow samples with packet IDs/classes/sizes/timestamps/queue states, and a short ASCII animation of a real transmission for each scheduler. Full packet event records, transmission/drop logs, PNG graphs, and the Markdown report are saved in the printed `results/reports/<run-id>/` folder. Between cases, it prints “Analyzing next traffic load...” and pauses for three seconds.
+Runs Low (`5 SS, 0.50x`), Moderate (`10 SS, 1.00x`), and High (`20 SS, 1.50x`) load cases (default `3.0 s`, `seed = 2026`). Prints summary tables, payload byte totals by traffic class, packet-flow samples, and an ASCII transmission animation per scheduler, saving CSVs, PNGs, and `report.md` under `results/reports/<run-id>/`.
 
-Use a longer simulation duration with:
+Optional flags:
 
 ```powershell
-python .\main.py --duration 10
+.\venv\Scripts\python.exe .\main.py --duration 10
+.\venv\Scripts\python.exe .\main.py --traffic-details
 ```
 
-Print more per-scheduler voice, video, and data details with:
+### Manually configure one run (terminal)
 
 ```powershell
-python .\main.py --traffic-details
+.\venv\Scripts\python.exe .\main.py --interactive
 ```
 
-### Manually configure one run and inspect packet flow
-
-```powershell
-python .\main.py --interactive
-```
-
-The program prompts for:
-
-- Subscriber count (5-50)
-- Traffic intensity multiplier
-- Simulation duration
-- Base station capacity in Mbps
-- Queue limit in packets per subscriber
-- Random seed
-- Scheduler or schedulers to run
-- Number of packet-flow examples to display for each outcome
-
-For each selected scheduler, the terminal shows real packet events: arrival, queue admission, transmission, overflow drop, or packet still queued at the end. It also animates a transmitted packet and prints its ID, subscriber, class, payload size, arrival/transmit time, frame, delay, queue occupancy, and scheduler decision. All selected schedulers use the same generated trace, so their outcomes are comparable.
-
-The manual run saves full packet-flow, transmission, drop, per-subscriber, per-traffic-class, and summary CSV files, PNG comparison graphs, and the run configuration under `results/manual/<run-id>/`. The terminal sample count only limits what it displays; the CSV contains the complete packet-flow record.
+Prompts for subscriber count (`5–50`), traffic intensity, duration, link capacity (Mbps), queue limit per subscriber, random seed, scheduler selection, and packet-flow sample count, saving CSVs, PNG graphs, and `configuration.json` under `results/manual/<run-id>/`.
 
 ## Traffic and configuration
 
-Defaults are in `config.py`:
+All core simulation parameters live in `config.py`:
 
-| Traffic class | Default rate per subscriber | Packet size |
-|---|---:|---:|
-| Voice | 35 packets/second | 160 bytes |
-| Video | 80 packets/second | 1,200 bytes |
-| Data | 18 packets/second | 1,500 bytes |
+| Parameter | Default in `config.py` | Notes |
+|---|---|---|
+| `num_subscribers` | `10` | Preset runs override per scenario (`5`, `10`, `20`) |
+| `duration_s` | `60.0` | `main.py` and `app.py` default to `3.0 s` for interactive speed |
+| `frame_duration_s` | `0.005` (5 ms) | Fixed MAC scheduling frame (`50,000` bits/frame at `10 Mbps`) |
+| `link_rate_bps` | `10,000,000` (10 Mbps) | Shared downlink capacity |
+| `queue_limit_packets_per_ss` | `210` packets | Shared across Voice, Video, and Data per subscriber (`Q=100` in Reference Benchmark, `Q=45` in Overload Preset) |
+| `seed` | `7` | Preset runs (`main.py` & `app.py`) use `seed = 2026` |
+| `delay_threshold_ms` | `100.0` | Used for threshold exceedance & starvation metrics |
+| `weighted_priorities` | `voice: 5, video: 3, data: 1` | Smooth weighted round-robin class weights |
 
-Traffic intensity multiplies each arrival rate while packet sizes stay constant. For example, 0.50 means half the default rate and 1.50 means 50% above the default. At intensity 1.00, configured expected load is 1.0288 Mbps per subscriber.
+Default per-subscriber traffic profile (`TrafficConfig` in `config.py`):
 
-The defaults are a 10 Mbps shared link, 5 ms MAC frames, a random seed of 7, and a **210 packet aggregate queue per subscriber**. Voice, video, and data share that subscriber buffer; it is not 210 packets per class. The preset comparison uses seed 2026 for repeatable output.
+| Traffic class | Default rate per subscriber | Packet size | Priority |
+|---|---:|---:|---:|
+| Voice | 35 packets/second | 160 bytes | 3 (Highest) |
+| Video | 80 packets/second | 1,200 bytes | 2 (Medium) |
+| Data | 18 packets/second | 1,500 bytes | 1 (Standard) |
 
-Arrivals follow seeded Poisson processes. The generator creates a packet trace with IDs, subscriber, class, size, arrival time, and priority. The simulator admits packets at their arrival times. A packet consumes its size in bits and must fit inside the remaining frame time and capacity. Overflow packets are drops. Packets left in queues when the simulation ends are backlog and are reported separately.
+Traffic intensity scales each arrival rate while packet sizes stay constant. At intensity `1.00`, configured expected offered load is **1.0288 Mbps per subscriber**.
+
+Arrivals follow seeded Poisson processes. The generator builds a trace with packet IDs, subscriber ID, traffic class, byte size, arrival timestamp, and priority. Packets arriving when a subscriber's shared buffer is at `queue_limit_packets_per_ss` are dropped (`queue overflow`). Packets still in queues when simulation ends are reported separately as **backlog**.
 
 ## How to read the metrics
 
-- **Configured offered load:** expected rate multiplied by packet size, summed over users and classes.
-- **Actual offered load:** generated packet bytes in this seeded run divided by its duration.
-- **Throughput:** successfully transmitted bytes multiplied by eight and divided by simulation seconds. Generated or queued packets do not count as throughput.
-- **Packet loss:** queue-overflow drops divided by generated packets. Backlog at the end is not packet loss.
-- **Delay:** packet transmission completion time minus its arrival time.
-- **Fairness:** Jain's index over subscriber throughput. Fairness indicates rate equality; it does not mean each traffic class meets delay or loss targets.
-
-When offered load stays above link capacity, the queue can grow until it fills. The base station can then drop new packets. A larger queue can delay overflow but cannot increase the 10 Mbps service capacity.
+- **Configured offered load**: Expected arrival rate multiplied by packet size, summed over users and classes.
+- **Actual offered load**: Generated packet bytes in the seeded run divided by simulation duration.
+- **Throughput**: Successfully transmitted bytes multiplied by 8 and divided by simulation duration.
+- **Packet loss**: Queue-overflow drops divided by generated packets (`%`). End-of-run backlog is **not** counted as packet loss.
+- **Delay**: Packet transmission completion time minus arrival time (`ms`).
+- **Link utilization**: Delivered bits divided by (`link_rate_bps * duration_s`) (`%`).
+- **Fairness**: Jain's fairness index across per-subscriber throughputs.
 
 ## Scheduling algorithms
 
-- **FIFO:** transmits the oldest eligible packet.
-- **Round Robin:** rotates transmission opportunities among subscriber stations.
-- **Strict Priority:** serves voice before video before data; rotating subscriber tie breaks are used within a priority.
-- **Weighted Priority:** allocates class service using default weights voice:video:data = 5:3:1, with subscriber rotation inside the selected class.
-
-Schedulers affect which packet classes receive service and which packets fit in each frame. Their total throughput and losses can differ, especially under overload.
-
-## Preset reports and graphs
-
-Each default run creates `results/reports/<run-id>/` containing:
-
-- `report.md` with experiment settings, result table, analysis, and graph references.
-- `architecture.png` showing the simulation flow.
-- `comparison_overview.png`, a four-panel comparison of throughput, delay, packet loss, and fairness across all four schedulers.
-- Separate `throughput_comparison.png`, `delay_comparison.png`, `packet_loss_comparison.png`, and `fairness_comparison.png` graphs.
-- `scenario_results.csv` and `packet_loss_plot_data.csv`.
-- Packet-flow, transmission, drop, subscriber, and traffic-class CSVs for each scenario and scheduler.
-- `configuration.json` with seed and scenario settings.
-
-The packet-loss graph labels bars with the exact percentages from the result table. A moderate-load loss of 0% can occur while queues still contain packets: those packets contribute to backlog, not overflow drops.
-
-Preset cases are:
-
-| Case | Subscribers | Intensity |
-|---|---:|---:|
-| Low load | 5 | 0.50 |
-| Moderate load | 10 | 1.00 |
-| High load | 20 | 1.50 |
-
-These cases change both user count and intensity. They demonstrate combined load conditions. To isolate one factor at a time, run the experiment script.
+- **FCFS**: Transmits the oldest eligible packet across all subscribers and traffic classes.
+- **Round Robin**: Rotates transmission opportunities fairly across subscriber stations (`SS-00`, `SS-01`, ...).
+- **Strict Priority**: Serves `voice` before `video` before `data`, breaking subscriber ties with round-robin rotation.
+- **Weighted Priority**: Allocates class service using smooth weighted round robin (default weights `voice:video:data = 5:3:1`) with subscriber rotation inside each class.
 
 ## Separate experiment families
 
 ```powershell
-python .\run_experiments.py
+.\venv\Scripts\python.exe .\run_experiments.py
 ```
 
-This runs subscriber scaling, traffic-intensity, and scheduler-comparison families and saves CSV and PNG results under `results/v2/<run-id>/`. Use `--quick` for a short run or `--duration 30` for longer scenarios.
+Runs subscriber-scaling, traffic-intensity, and scheduler-comparison experiment families and saves CSVs and PNG graphs under `results/v2/<run-id>/` (supports `--quick` and `--duration`).
 
 ## Project files
 
 | File | Role |
 |---|---|
-| `main.py` | Preset comparisons, manual prompts, packet-flow display, reports, and graphs |
-| `app.py` | Local Streamlit dashboard for manually configured traffic levels and packet-flow analysis |
-| `config.py` | Simulation settings and default traffic profile |
-| `run_experiments.py` | Subscriber scaling, intensity, and algorithm experiments |
-| `wimax_mac/traffic_generator.py` | Reproducible voice/video/data packet arrivals |
-| `wimax_mac/packet.py` | Packet data record |
+| `app.py` | Streamlit dark-themed dashboard, live 4-scheduler runner, KPIs, percentage breakdowns, charts, and exports |
+| `.streamlit/config.toml` | Native dark navy/blue Streamlit theme configuration |
+| `wimax_mac/flow_inspector.py` | Per-packet queue snapshot reconstruction, stage explanations, timelines, and terminal-style summary formatter |
+| `wimax_mac/animation_component.py` | Self-contained HTML5/SVG/JS animated single-scheduler and 4-scheduler comparison components |
+| `main.py` | Terminal preset comparisons, interactive prompts, ASCII animation, reports, and PNG graphs |
+| `config.py` | Core simulation parameters and `TrafficConfig` defaults |
+| `run_experiments.py` | Subscriber scaling, intensity, and algorithm experiment suite |
+| `wimax_mac/traffic_generator.py` | Seeded Poisson voice/video/data packet trace generator |
+| `wimax_mac/packet.py` | Immutable `Packet` dataclass |
 | `wimax_mac/subscriber.py` | Per-subscriber class queues and counters |
-| `wimax_mac/base_station.py` | Subscriber registration, admission, and delivery accounting |
-| `wimax_mac/schedulers.py` | Four scheduling algorithms |
-| `wimax_mac/simulation.py` | Trace generation, frame timing, packet transmission, event logs |
+| `wimax_mac/base_station.py` | Subscriber registry, admission control, and delivery accounting |
+| `wimax_mac/schedulers.py` | FCFS, Round Robin, Strict Priority, and Weighted Priority schedulers |
+| `wimax_mac/simulation.py` | Frame-based MAC simulator and event logs |
 | `wimax_mac/metrics.py` | Network, subscriber, and traffic-class metrics |
-| `tests/` | Scheduler and simulation checks |
+| `tests/` | Unit tests for schedulers, simulation engine, and dashboard packet-flow logic |
 
 ## Tests
 
 ```powershell
-python -m unittest discover -s tests -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Tests cover scheduler selection, weighted class service, frame capacity, reproducible traces, packet arrival and frame timing, byte/throughput accounting, and the difference between queue drops and remaining backlog.
+Runs all 16 unit tests covering:
+- Scheduler selection rules (`tests/test_schedulers.py`)
+- Frame capacity, trace reproducibility, arrival/frame timing, overflow vs. backlog distinction, and byte/throughput accounting (`tests/test_simulation.py`)
+- Per-packet journey reconstruction, Transmitted/Overflow drop/Backlog payload integrity, shared-packet 4-scheduler comparison, and scenario summary formatting (`tests/test_dashboard_flow.py`)
 
 ## Model limits
 
-This project has no PHY, radio channel, fading, packet error/retransmission, uplink, propagation delay, handover, or standard-specific bandwidth request/grant signaling. Results describe this configured simulation and its seed; they are not predictions for a real WiMAX network.
+This project has no PHY, radio channel, fading, packet error/retransmission, uplink, propagation delay, handover, or standard-specific bandwidth request/grant signaling. Results describe this configured simulation and its random seed; they are not predictions for a commercial WiMAX network.
